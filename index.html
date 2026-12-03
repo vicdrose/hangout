@@ -263,7 +263,8 @@
   </a-entity>
 
   <!-- ============ SHARED CINEMA (inside the luxury house) ============ -->
-  <a-entity id="cinema" position="7 0 -54">
+  <!-- Faces -Z into the open room; the +Z side is a wall. -->
+  <a-entity id="cinema" position="7 0 -54" rotation="0 180 0">
     <a-box width="7.0" height="4.2" depth="0.28" position="0 3.2 0"
            material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
     <a-plane width="7.15" height="4.35" position="0 3.2 0.12"
