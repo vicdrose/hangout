@@ -95,125 +95,134 @@
     }
     .joy.active { display: block; }
 
-    /* ---------- shared cinema (YouTube) ---------- */
-    #cinema-overlay{
+    /* ---------- shared cinema (YouTube projected onto the in-world screen) ---------- */
+    #cinema-3d {
       position: fixed;
       inset: 0;
-      z-index: 1000;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      background: rgba(6,5,12,0.90);
-      -webkit-backdrop-filter: blur(3px);
-      backdrop-filter: blur(3px);
-      font-family: Arial, sans-serif;
-    }
-    #cinema-overlay.open { display: flex; }
-    .cinema-panel{
-      width: min(960px, 96vw);
-      background: #120f1b;
-      color: #f0e9ff;
-      border: 1px solid rgba(150,120,255,0.45);
-      border-radius: 14px;
+      z-index: 10;               /* above the WebGL canvas, below HUD / controls */
       overflow: hidden;
-      box-shadow: 0 20px 80px rgba(0,0,0,0.7);
+      pointer-events: none;
     }
-    .cinema-head{
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      background: linear-gradient(90deg,#231a3d,#171226);
-      border-bottom: 1px solid rgba(150,120,255,0.25);
+    #cinema-proj {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      transform-origin: 0 0;
+      backface-visibility: hidden;
+      pointer-events: none;
+      opacity: 0;
+      will-change: transform;
     }
-    .cinema-title { font-size: 15px; font-weight: bold; letter-spacing: 0.3px; }
-    .cinema-sync{
-      font-size: 11px;
-      color: #c9aaff;
-      border: 1px solid rgba(201,170,255,0.5);
-      border-radius: 999px;
-      padding: 2px 8px;
-    }
-    .cinema-head .spacer { flex: 1; }
-    .cinema-close{
-      appearance: none;
-      border: 0;
-      background: transparent;
-      color: #f0e9ff;
-      font-size: 20px;
-      line-height: 1;
-      cursor: pointer;
-      padding: 4px 8px;
-      border-radius: 8px;
-    }
-    .cinema-close:hover { background: rgba(255,255,255,0.12); }
-    .cinema-screen{
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #000;
-    }
-    .cinema-screen iframe,
-    .cinema-screen #yt-player{
+    #cinema-proj.visible { opacity: 1; }
+    #cinema-proj iframe,
+    #cinema-proj #yt-player {
       position: absolute;
       inset: 0;
       width: 100% !important;
       height: 100% !important;
       border: 0;
+      pointer-events: none !important;
+      background: #000;
     }
-    #cinema-tap{
-      position: absolute;
+
+    /* Compact remote control bar — the video itself stays on the wall. */
+    #cinema-ui {
+      position: fixed;
       left: 50%;
-      bottom: 14px;
+      bottom: 18px;
       transform: translateX(-50%);
+      z-index: 300;
+      width: min(620px, calc(100vw - 24px));
       display: none;
-      z-index: 5;
-      background: #6d4cff;
-      color: #fff;
-      border: 0;
-      border-radius: 999px;
-      padding: 10px 18px;
-      font-size: 14px;
-      cursor: pointer;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+      background: rgba(18,15,27,0.93);
+      border: 1px solid rgba(150,120,255,0.45);
+      border-radius: 12px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.55);
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      color: #f0e9ff;
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
     }
-    #cinema-tap.show { display: block; }
-    .cinema-bar{
+    #cinema-ui.open { display: block; }
+    .cinema-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: linear-gradient(90deg,#231a3d,#171226);
+      border-bottom: 1px solid rgba(150,120,255,0.22);
+    }
+    .cinema-title {
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+    .cinema-sync {
+      font-size: 10px;
+      color: #c9aaff;
+      border: 1px solid rgba(201,170,255,0.5);
+      border-radius: 999px;
+      padding: 1px 7px;
+      white-space: nowrap;
+    }
+    .cinema-head .spacer { flex: 1; }
+    .cinema-btn, .cinema-close {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: #f0e9ff;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    .cinema-btn:hover, .cinema-close:hover { background: rgba(255,255,255,0.12); }
+    #cinema-play { min-width: 44px; }
+    #cinema-play.attention {
+      background: #6d4cff;
+      box-shadow: 0 0 0 2px rgba(201,170,255,0.55);
+      animation: cinemaPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes cinemaPulse {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(201,170,255,0.35); }
+      50% { box-shadow: 0 0 0 5px rgba(201,170,255,0.15); }
+    }
+    .cinema-bar {
       display: flex;
       gap: 8px;
-      padding: 12px 14px;
-      background: #171226;
+      padding: 8px 10px 10px;
     }
-    .cinema-bar input{
+    .cinema-bar input {
       flex: 1;
       min-width: 0;
       background: #0e0b16;
       color: #f0e9ff;
       border: 1px solid rgba(150,120,255,0.4);
       border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 14px;
+      padding: 8px 10px;
+      font-size: 13px;
     }
     .cinema-bar input::placeholder { color: rgba(240,233,255,0.45); }
-    .cinema-bar button{
+    .cinema-bar button {
       background: #6d4cff;
       color: #fff;
       border: 0;
       border-radius: 8px;
-      padding: 10px 16px;
-      font-size: 14px;
+      padding: 8px 14px;
+      font-size: 13px;
       cursor: pointer;
       white-space: nowrap;
     }
     .cinema-bar button:hover { background: #7e5eff; }
-    .cinema-tip{
-      padding: 0 14px 12px;
-      font-size: 11px;
-      opacity: 0.7;
-      background: #171226;
+    @media (hover: none) and (pointer: coarse) {
+      #cinema-ui { bottom: 190px; }
     }
-    body.cinema-open #joystick { display: none !important; }
   </style>
 </head>
 
@@ -269,16 +278,8 @@
            material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
     <a-plane width="7.15" height="4.35" position="0 3.2 0.12"
              material="color:#7f5bff; transparent:true; opacity:0.18; shader:flat"></a-plane>
-    <a-plane class="cinema-hit" width="6.5" height="3.66" position="0 3.2 0.16"
+    <a-plane id="cinema-screen" class="cinema-hit" width="6.5" height="3.66" position="0 3.2 0.16"
              material="color:#05050a; shader:flat"></a-plane>
-    <a-circle class="cinema-hit" radius="0.55" position="0 3.2 0.19"
-              material="color:#c9aaff; opacity:0.9; shader:flat"></a-circle>
-    <a-triangle class="cinema-hit" vertex-a="-0.15 -0.2 0" vertex-b="-0.15 0.2 0" vertex-c="0.25 0 0"
-                position="0.03 3.2 0.21" material="color:#1a1030; shader:flat"></a-triangle>
-    <a-text class="cinema-hit" value="WATCH TOGETHER" position="0 1.85 0.2" align="center"
-            color="#f0e9ff" width="6"></a-text>
-    <a-text class="cinema-hit cinema-sub" value="click to open the shared video" position="0 1.55 0.2" align="center"
-            color="#bfa0ff" width="5.5"></a-text>
     <a-entity light="type:point; intensity:0.5; distance:16; color:#b9a6ff" position="0 3.2 4"></a-entity>
   </a-entity>
 
@@ -435,25 +436,27 @@
   <div class="status" id="hud-status">connecting…</div>
 </div>
 
-<!-- Shared cinema overlay (YouTube, synced for everyone in the room) -->
-<div id="cinema-overlay" aria-hidden="true">
-  <div class="cinema-panel">
-    <div class="cinema-head">
-      <span class="cinema-title">🎬 Watch Together</span>
-      <span class="cinema-sync" id="cinema-sync">synced</span>
-      <span class="spacer"></span>
-      <button class="cinema-close" id="cinema-close" aria-label="Close cinema">✕</button>
-    </div>
-    <div class="cinema-screen">
-      <div id="yt-player"></div>
-      <button id="cinema-tap">Tap to join playback ▶</button>
-    </div>
-    <div class="cinema-bar">
-      <input id="cinema-url" type="text" inputmode="url" autocomplete="off"
-             placeholder="Paste a YouTube link for everyone" />
-      <button id="cinema-load">Load</button>
-    </div>
-    <div class="cinema-tip">Everyone in the hangout watches the same video, synced. Close this panel to walk around — audio keeps playing.</div>
+<!-- In-world cinema: the YouTube iframe is projected onto the 3D screen -->
+<div id="cinema-3d" aria-hidden="true">
+  <div id="cinema-proj">
+    <div id="yt-player"></div>
+  </div>
+</div>
+
+<!-- Compact remote for the shared cinema (the film stays on the wall) -->
+<div id="cinema-ui" aria-hidden="true">
+  <div class="cinema-head">
+    <span class="cinema-title">🎬 Watch Together</span>
+    <span class="cinema-sync" id="cinema-sync">synced</span>
+    <span class="spacer"></span>
+    <button class="cinema-btn" id="cinema-play" title="Play / pause">▶</button>
+    <button class="cinema-btn" id="cinema-mute" title="Mute / unmute">🔊</button>
+    <button class="cinema-close" id="cinema-close" aria-label="Hide cinema controls">✕</button>
+  </div>
+  <div class="cinema-bar">
+    <input id="cinema-url" type="text" inputmode="url" autocomplete="off"
+           placeholder="Paste a YouTube link for everyone" />
+    <button id="cinema-load">Load</button>
   </div>
 </div>
 
@@ -877,8 +880,8 @@
 
     document.addEventListener('pointerdown', (e) => {
       if(e.pointerType !== 'touch' || lookId !== null) return;
-      if(document.body.classList.contains('cinema-open')) return;
       if(joy.contains(e.target)) return;
+      if(e.target && e.target.closest && e.target.closest('#cinema-ui')) return;
       lookId = e.pointerId;
       lookStartX = lookLastX = e.clientX;
       lookStartY = lookLastY = e.clientY;
@@ -936,6 +939,7 @@
     if(!bg) return;
     bg.addEventListener('sound-ended', () => playTrackAt(trackIndex + 1));
     playTrackAt(0);
+    if(window.__ORA && window.__ORA.syncCinemaMusic) window.__ORA.syncCinemaMusic();
   }
 
   // Resume AudioContext + start background playlist on first click
@@ -946,18 +950,21 @@
     startMusic();
   }, { once: true });
 
-  // ---------- shared cinema (YouTube, synced across the room) ----------
+  // ---------- shared cinema (YouTube, projected onto the in-world screen) ----------
   (function(){
     'use strict';
 
     const CINEMA_TYPE = 'cinema-sync';
     const DEFAULT_VIDEO = 'aqz-KE-bpKQ'; // Big Buck Bunny
-    const SEEK_CONFIRM = 2.5;            // seconds of difference that counts as a deliberate seek
     const DRIFT_FIX = 1.0;               // seconds of drift we silently correct
     const SETTLE_MS = 5000;              // how long a freshly-applied state stays authoritative
+    const SCREEN_W = 6.5;                // matches #cinema-screen width
+    const SCREEN_H = 3.66;               // matches #cinema-screen height
+    const PROJ_W = 1280;                 // iframe's virtual pixel size
+    const PROJ_H = 720;
 
     let shared = { videoId: DEFAULT_VIDEO, playing: false, time: 0, anchor: performance.now(), by: null };
-    let overlayOpen = false;
+    let controlsOpen = false;
     let ytPlayer = null;
     let ytPlayerReady = false;
     let loadedVideoId = '';
@@ -966,17 +973,34 @@
     let ytApiQueued = false;
     let ytApiReady = false;
     let ytFallback = false;
-    let resumeMusicAfterCinema = false;
     let requestTimer = null;
     let ytSettling = false;
     let ytSettleUntil = 0;
     let playedSinceApply = false;
+    let musicPausedForCinema = false;
+    let hideTimer = null;
+    let lastRequestAt = 0;
 
-    const overlay = document.getElementById('cinema-overlay');
+    const projLayer = document.getElementById('cinema-3d');
+    const proj = document.getElementById('cinema-proj');
+    const ui = document.getElementById('cinema-ui');
     const syncChip = document.getElementById('cinema-sync');
-    const tapBtn = document.getElementById('cinema-tap');
+    const playBtn = document.getElementById('cinema-play');
+    const muteBtn = document.getElementById('cinema-mute');
     const urlInput = document.getElementById('cinema-url');
-    const subLabel = document.querySelector('#cinema .cinema-sub');
+    const screenEl = document.getElementById('cinema-screen');
+
+    // Projection scratch objects.
+    const _pv = new THREE.Vector4();
+    const _pcam = new THREE.Vector3();
+    const _pcenter = new THREE.Vector3();
+    const _pnormal = new THREE.Vector3();
+    const _pray = new THREE.Raycaster();
+    let _houseMeshes = null;
+    let _occAt = -1;
+    let _occVisible = true;
+    let _projVisible = false;
+    let _projPts = null;
 
     function tryParseCinema(data){
       if(typeof data === 'string'){
@@ -1008,12 +1032,8 @@
     function setChip(text){
       if(syncChip) syncChip.textContent = text;
     }
-    function updateCaption(){
-      if(!subLabel) return;
-      subLabel.setAttribute('value', 'now showing · ' + shared.videoId);
-    }
 
-    // ---- YouTube IFrame API (loaded lazily on first open) ----
+    // ---- YouTube IFrame API (loaded once, on startup) ----
     function withYT(cb){
       if(ytFallback) return;
       if(ytApiReady){ cb(); return; }
@@ -1038,7 +1058,8 @@
       const host = document.getElementById('yt-player');
       if(!host) return;
       host.innerHTML = '<iframe src="https://www.youtube.com/embed/' + encodeURIComponent(shared.videoId) +
-        '?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+        '?rel=0&playsinline=1&controls=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+      if(projLayer) projLayer.classList.add('ready');
       setChip('embed');
     }
 
@@ -1046,7 +1067,17 @@
       if(ytFallback || ytPlayer) return;
       const host = document.getElementById('yt-player');
       if(!host || !window.YT || !window.YT.Player) return;
-      const vars = { rel: 0, playsinline: 1, modestbranding: 1, controls: 1, enablejsapi: 1 };
+      const vars = {
+        rel: 0,
+        playsinline: 1,
+        modestbranding: 1,
+        controls: 0,
+        fs: 0,
+        disablekb: 1,
+        iv_load_policy: 3,
+        cc_load_policy: 0,
+        enablejsapi: 1
+      };
       if(location.protocol === 'http:' || location.protocol === 'https:'){
         vars.origin = location.origin;
       }
@@ -1059,7 +1090,9 @@
           onReady: function(){
             ytPlayerReady = true;
             loadedVideoId = shared.videoId;
+            if(projLayer) projLayer.classList.add('ready');
             applySharedToPlayer();
+            checkPlayback();
           },
           onStateChange: onPlayerState,
           onError: function(){ setChip('video unavailable'); }
@@ -1068,12 +1101,18 @@
     }
 
     function checkPlayback(){
-      if(!ytPlayerReady || !tapBtn) return;
-      const S = window.YT.PlayerState;
-      let st = null;
-      try { st = ytPlayer.getPlayerState(); } catch(e){ return; }
-      const need = overlayOpen && shared.playing && st !== S.PLAYING && st !== S.BUFFERING;
-      tapBtn.classList.toggle('show', !!need);
+      if(!playBtn) return;
+      let need = false;
+      if(ytPlayerReady && shared.playing){
+        const S = window.YT.PlayerState;
+        try {
+          const st = ytPlayer.getPlayerState();
+          need = (st !== S.PLAYING && st !== S.BUFFERING);
+        } catch(e){ /* not ready */ }
+      }
+      playBtn.classList.toggle('attention', !!need);
+      playBtn.textContent = need ? '▶ Join' : (shared.playing ? '⏸' : '▶');
+      playBtn.title = need ? 'Tap to join playback' : (shared.playing ? 'Pause' : 'Play');
     }
 
     function applySharedToPlayer(){
@@ -1106,6 +1145,8 @@
       clearTimeout(ytSuppressTimer);
       ytSuppressTimer = setTimeout(function(){ ytApplying = false; checkPlayback(); }, 900);
       setTimeout(checkPlayback, 1200);
+      syncMusic();
+      if(shared.playing) scheduleAutoHide(9000);
     }
 
     function onPlayerState(event){
@@ -1134,6 +1175,9 @@
       playedSinceApply = false;
       setChip('synced');
       broadcastState();
+      syncMusic();
+      checkPlayback();
+      if(shared.playing) scheduleAutoHide(9000);
     }
 
     function currentTime(){
@@ -1195,56 +1239,109 @@
       shared.time = Math.max(0, Number(msg.time) || 0);
       shared.anchor = performance.now();
       shared.by = msg.by || null;
-      updateCaption();
       setChip('synced');
 
       if(ytPlayerReady) applySharedToPlayer();
-      else if(overlayOpen) withYT(createPlayer);
+      else withYT(createPlayer);
+      syncMusic();
+      checkPlayback();
     }
 
-    // ---- overlay open / close ----
-    function pauseMusicForCinema(){
+    // ---- background music: the film wins ----
+    function syncMusic(){
       const bg = bgMusicEl();
-      if(bg && bg.components.sound && bg.components.sound.isPlaying){
-        resumeMusicAfterCinema = true;
-        try { bg.components.sound.pauseSound(); } catch(e){}
+      if(!bg || !bg.components.sound) return;
+      const s = bg.components.sound;
+      if(shared.playing){
+        if(!musicPausedForCinema && s.isPlaying){
+          musicPausedForCinema = true;
+          try { s.pauseSound(); } catch(e){}
+        }
+      } else if(musicPausedForCinema){
+        musicPausedForCinema = false;
+        if(musicStarted && !s.isPlaying){
+          try { s.playSound(); } catch(e){}
+        }
       }
     }
-    function resumeMusicAfterCinemaIfNeeded(){
-      if(!resumeMusicAfterCinema) return;
-      resumeMusicAfterCinema = false;
-      const bg = bgMusicEl();
-      if(bg && bg.components.sound && !bg.components.sound.isPlaying){
-        try { bg.components.sound.playSound(); } catch(e){}
-      }
-    }
+    window.__ORA.syncCinemaMusic = syncMusic;
 
+    // ---- compact remote (the video itself is always on the wall) ----
     function openCinema(){
-      if(overlayOpen) return;
-      overlayOpen = true;
-      if(overlay){
-        overlay.classList.add('open');
-        overlay.setAttribute('aria-hidden', 'false');
+      controlsOpen = true;
+      if(ui){
+        ui.classList.add('open');
+        ui.setAttribute('aria-hidden', 'false');
       }
-      document.body.classList.add('cinema-open');
-      // Background music starts on the same click, so pause it a beat later.
-      setTimeout(pauseMusicForCinema, 250);
       setChip('synced');
       withYT(createPlayer);
       if(ytPlayerReady) applySharedToPlayer();
-      requestState();
+      if(performance.now() - lastRequestAt > 4000){
+        lastRequestAt = performance.now();
+        requestState();
+      }
+      scheduleAutoHide(12000);
+      checkPlayback();
     }
 
     function closeCinema(){
-      if(!overlayOpen) return;
-      overlayOpen = false;
-      if(overlay){
-        overlay.classList.remove('open');
-        overlay.setAttribute('aria-hidden', 'true');
+      controlsOpen = false;
+      clearTimeout(hideTimer);
+      if(ui){
+        ui.classList.remove('open');
+        ui.setAttribute('aria-hidden', 'true');
       }
-      document.body.classList.remove('cinema-open');
-      if(tapBtn) tapBtn.classList.remove('show');
-      resumeMusicAfterCinemaIfNeeded();
+    }
+
+    function toggleCinemaControls(){
+      if(controlsOpen) closeCinema();
+      else openCinema();
+    }
+
+    function scheduleAutoHide(ms){
+      clearTimeout(hideTimer);
+      if(!controlsOpen) return;
+      hideTimer = setTimeout(function(){
+        if(!controlsOpen) return;
+        const a = document.activeElement;
+        if(a && a.closest && a.closest('#cinema-ui')) return;
+        if(ui && ui.matches(':hover')) return;
+        closeCinema();
+      }, ms || 9000);
+    }
+
+    function toggleLocalPlayback(){
+      if(!ytPlayerReady) return;
+      if(shared.playing){
+        let t = expectedTime();
+        try { t = ytPlayer.getCurrentTime() || t; } catch(e){}
+        ytSettling = false;
+        playedSinceApply = false;
+        try { ytPlayer.pauseVideo(); } catch(e){}
+        commitLocal(false, t);
+      } else {
+        const t = expectedTime();
+        ytSettling = false;
+        playedSinceApply = false;
+        ytApplying = true;
+        try {
+          if(Math.abs((ytPlayer.getCurrentTime() || 0) - t) > DRIFT_FIX) ytPlayer.seekTo(t, true);
+          ytPlayer.playVideo();
+        } catch(e){}
+        clearTimeout(ytSuppressTimer);
+        ytSuppressTimer = setTimeout(function(){ ytApplying = false; checkPlayback(); }, 900);
+        commitLocal(true, t);
+      }
+      scheduleAutoHide(9000);
+    }
+
+    function toggleMute(){
+      if(!ytPlayerReady) return;
+      try {
+        if(ytPlayer.isMuted()) ytPlayer.unMute();
+        else ytPlayer.mute();
+        if(muteBtn) muteBtn.textContent = ytPlayer.isMuted() ? '🔇' : '🔊';
+      } catch(e){}
     }
 
     function loadFromInput(){
@@ -1265,11 +1362,146 @@
       if(window.NAF && NAF.clientId) shared.by = NAF.clientId;
       loadedVideoId = ''; // force a fresh load
       if(urlInput) urlInput.value = '';
-      updateCaption();
       setChip('synced');
       broadcastState();
-      if(overlayOpen) withYT(createPlayer);
+      withYT(createPlayer);
       if(ytPlayerReady) applySharedToPlayer();
+      syncMusic();
+      scheduleAutoHide(9000);
+    }
+
+    // ---- project the iframe onto the in-world screen ----
+    function screenGeometry(){
+      if(!screenEl || !screenEl.object3D) return null;
+      screenEl.object3D.updateWorldMatrix(true, false);
+      const m = screenEl.object3D.matrixWorld;
+      return {
+        matrix: m,
+        corners: [
+          new THREE.Vector3(-SCREEN_W/2,  SCREEN_H/2, 0).applyMatrix4(m),
+          new THREE.Vector3( SCREEN_W/2,  SCREEN_H/2, 0).applyMatrix4(m),
+          new THREE.Vector3( SCREEN_W/2, -SCREEN_H/2, 0).applyMatrix4(m),
+          new THREE.Vector3(-SCREEN_W/2, -SCREEN_H/2, 0).applyMatrix4(m)
+        ]
+      };
+    }
+
+    function homography(q){
+      const x0 = q[0].x, y0 = q[0].y;
+      const x1 = q[1].x, y1 = q[1].y;
+      const x2 = q[2].x, y2 = q[2].y;
+      const x3 = q[3].x, y3 = q[3].y;
+      const sx = x0 - x1 + x2 - x3;
+      const sy = y0 - y1 + y2 - y3;
+      let a, b, c, d, e, f, g, h;
+      if(Math.abs(sx) < 1e-7 && Math.abs(sy) < 1e-7){
+        a = x1 - x0; b = x3 - x0; c = x0;
+        d = y1 - y0; e = y3 - y0; f = y0;
+        g = 0; h = 0;
+      } else {
+        const dx1 = x1 - x2, dx2 = x3 - x2;
+        const dy1 = y1 - y2, dy2 = y3 - y2;
+        const den = dx1 * dy2 - dx2 * dy1 || 1e-7;
+        g = (sx * dy2 - dx2 * sy) / den;
+        h = (dx1 * sy - sx * dy1) / den;
+        a = x1 - x0 + g * x1;
+        b = x3 - x0 + h * x3;
+        c = x0;
+        d = y1 - y0 + g * y1;
+        e = y3 - y0 + h * y3;
+        f = y0;
+      }
+      return { a: a, b: b, c: c, d: d, e: e, f: f, g: g, h: h };
+    }
+
+    function screenOccluded(geom, cam){
+      const now = performance.now();
+      if(now - _occAt < 250) return !_occVisible;
+      _occAt = now;
+
+      if(!_houseMeshes){
+        _houseMeshes = [];
+        document.querySelectorAll('a-entity[gltf-model]').forEach(function(el){
+          if((el.getAttribute('gltf-model') || '').indexOf('Luxury_House') >= 0){
+            el.object3D.traverse(function(o){ if(o.isMesh && o.geometry) _houseMeshes.push(o); });
+          }
+        });
+      }
+      if(!_houseMeshes.length) return false;
+
+      cam.getWorldPosition(_pcam);
+      const targets = geom.corners.concat([_pcenter.setFromMatrixPosition(geom.matrix)]);
+      let blocked = 0;
+      for(let i = 0; i < targets.length; i++){
+        const dir = targets[i].clone().sub(_pcam);
+        const dist = dir.length();
+        if(dist < 0.3) continue;
+        _pray.set(_pcam, dir.normalize());
+        _pray.far = Math.max(0.1, dist - 0.2);
+        if(_pray.intersectObjects(_houseMeshes, false).length) blocked++;
+      }
+      _occVisible = blocked < 3;
+      return !_occVisible;
+    }
+
+    function setProjVisible(v){
+      if(v === _projVisible) return;
+      _projVisible = v;
+      if(proj) proj.classList.toggle('visible', v);
+    }
+
+    function updateProjection(){
+      if((!ytPlayerReady && !ytFallback) || !proj) return;
+      const sceneEl = document.querySelector('a-scene');
+      const cam = sceneEl && sceneEl.camera;
+      if(!cam) return;
+      const geom = screenGeometry();
+      if(!geom) return;
+
+      cam.updateMatrixWorld();
+      cam.getWorldPosition(_pcam);
+      _pcenter.setFromMatrixPosition(geom.matrix);
+      _pnormal.set(0, 0, 1).transformDirection(geom.matrix);
+      if(_pcam.clone().sub(_pcenter).dot(_pnormal) <= 0.12){
+        setProjVisible(false);
+        return;
+      }
+
+      const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      const pts = [];
+      const vw = window.innerWidth, vh = window.innerHeight;
+      for(let i = 0; i < 4; i++){
+        const c = geom.corners[i];
+        _pv.set(c.x, c.y, c.z, 1).applyMatrix4(vp);
+        if(_pv.w <= 0.05){ setProjVisible(false); return; }
+        pts.push({
+          x: (_pv.x / _pv.w * 0.5 + 0.5) * vw,
+          y: (-_pv.y / _pv.w * 0.5 + 0.5) * vh
+        });
+      }
+      _projPts = pts;
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      pts.forEach(function(p){
+        minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+        minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+      });
+      if(maxX < 0 || minX > vw || maxY < 0 || minY > vh){ setProjVisible(false); return; }
+
+      const area = Math.abs((pts[1].x - pts[0].x) * (pts[3].y - pts[0].y) -
+                            (pts[3].x - pts[0].x) * (pts[1].y - pts[0].y));
+      if(area < 400){ setProjVisible(false); return; }
+
+      if(screenOccluded(geom, cam)){ setProjVisible(false); return; }
+
+      const H = homography(pts);
+      const A = H.a / PROJ_W, B = H.b / PROJ_H, C = H.c;
+      const D = H.d / PROJ_W, E = H.e / PROJ_H, F = H.f;
+      const G = H.g / PROJ_W, I = H.h / PROJ_H;
+      const m = [A, D, 0, G, B, E, 0, I, 0, 0, 1, 0, C, F, 0, 1]
+        .map(function(v){ return Math.round(v * 1e6) / 1e6; }).join(',');
+      proj.style.transform = 'matrix3d(' + m + ')';
+      setProjVisible(true);
     }
 
     // ---- wiring ----
@@ -1277,40 +1509,24 @@
     const loadBtn = document.getElementById('cinema-load');
     if(closeBtn) closeBtn.addEventListener('click', closeCinema);
     if(loadBtn) loadBtn.addEventListener('click', loadFromInput);
+    if(playBtn) playBtn.addEventListener('click', toggleLocalPlayback);
+    if(muteBtn) muteBtn.addEventListener('click', toggleMute);
     if(urlInput){
       urlInput.addEventListener('keydown', function(e){
         e.stopPropagation();
         if(e.key === 'Enter') loadFromInput();
       });
     }
-    if(overlay){
-      overlay.addEventListener('keydown', function(e){
-        e.stopPropagation();
-        if(e.key === 'Escape') closeCinema();
-      });
-      overlay.addEventListener('click', function(e){ e.stopPropagation(); });
-    }
-    if(tapBtn){
-      tapBtn.addEventListener('click', function(){
-        if(!ytPlayerReady) return;
-        ytSettling = false;
-        playedSinceApply = false;
-        ytApplying = true;
-        try {
-          ytPlayer.seekTo(expectedTime(), true);
-          ytPlayer.playVideo();
-        } catch(e){}
-        clearTimeout(ytSuppressTimer);
-        ytSuppressTimer = setTimeout(function(){ ytApplying = false; checkPlayback(); }, 900);
-      });
-    }
+    document.addEventListener('keydown', function(e){
+      if(e.key === 'Escape' && controlsOpen) closeCinema();
+    });
     const cinemaEl = document.getElementById('cinema');
     if(cinemaEl) cinemaEl.addEventListener('click', openCinema);
     window.addEventListener('onYouTubeIframeAPIReady', apiReady);
     // The API calls this global directly.
     window.onYouTubeIframeAPIReady = apiReady;
 
-    // Local seek detection / drift correction (runs even when the panel is closed).
+    // Drift correction / settle watch. Runs while walking around the house.
     setInterval(function(){
       if(!ytPlayerReady || !ytPlayer) return;
       const S = window.YT.PlayerState;
@@ -1346,10 +1562,6 @@
         }
       }
 
-      if(overlayOpen && !ytApplying && playingNow === shared.playing && Math.abs(diff) > SEEK_CONFIRM){
-        commitLocal(playingNow, cur);
-        return;
-      }
       if(shared.playing && playingNow && !ytApplying && Math.abs(diff) > DRIFT_FIX){
         ytApplying = true;
         try { ytPlayer.seekTo(expected, true); } catch(e){}
@@ -1358,6 +1570,12 @@
       }
       checkPlayback();
     }, 1000);
+
+    // Keep the iframe glued to the screen from any angle/distance.
+    (function projectionLoop(){
+      try { updateProjection(); } catch(e){ /* scene not ready yet */ }
+      requestAnimationFrame(projectionLoop);
+    })();
 
     // Subscribe as soon as NAF is available.
     (function waitForCinemaNAF(){
@@ -1370,19 +1588,35 @@
       }
     })();
 
+    // Start the player early so the screen shows the film instead of a blank panel.
+    setTimeout(function(){ withYT(createPlayer); }, 1200);
+
+    // Show the remote briefly on arrival so people know how to pick a video.
+    setTimeout(openCinema, 1800);
+
     // Test hooks.
     window.__ORA.getCinema = function(){
       return {
         videoId: shared.videoId,
         playing: shared.playing,
-        time: +shared.time.toFixed(2),
-        open: overlayOpen,
+        time: +expectedTime().toFixed(2),
+        open: controlsOpen,
         playerReady: ytPlayerReady,
-        fallback: ytFallback
+        fallback: ytFallback,
+        projected: _projVisible
+      };
+    };
+    window.__ORA.getCinemaProjection = function(){
+      return {
+        visible: _projVisible,
+        ready: !!(projLayer && projLayer.classList.contains('ready')),
+        transform: proj ? proj.style.transform : '',
+        corners: _projPts ? _projPts.map(function(p){ return { x: +p.x.toFixed(1), y: +p.y.toFixed(1) }; }) : null
       };
     };
     window.__ORA.openCinema = openCinema;
     window.__ORA.closeCinema = closeCinema;
+    window.__ORA.toggleCinema = toggleCinemaControls;
     window.__ORA.cinemaInject = function(msg){ onRemote(msg); };
     window.__ORA.cinemaLoad = function(input){ if(urlInput) urlInput.value = input; loadFromInput(); };
   })();
