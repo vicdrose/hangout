@@ -1235,7 +1235,8 @@
       if(msg.sender && window.NAF && NAF.clientId && msg.sender === NAF.clientId) return;
       if(msg.kind === 'request'){
         const isActor = !!(shared.by && window.NAF && NAF.clientId && shared.by === NAF.clientId);
-        if(msg.any || isActor) broadcastState();
+        const hasState = !!shared.by;
+        if(isActor || (msg.any && hasState)) broadcastState();
         return;
       }
       if(msg.kind !== 'state' || !msg.videoId) return;
@@ -1628,6 +1629,20 @@
 
     // Start the player early so the screen shows the film instead of a blank panel.
     setTimeout(function(){ withYT(createPlayer); }, 1200);
+
+    // Pull the room's current film on arrival. The remote stays hidden — this
+    // only keeps the wall in sync for people who join while a film is playing.
+    (function requestCinemaOnJoin(){
+      let tries = 0;
+      (function attempt(){
+        if(window.NAF && NAF.clientId && networkingReady){
+          requestState();
+          setTimeout(function(){ if(!shared.by) requestState(); }, 2500);
+        } else if(++tries < 30){
+          setTimeout(attempt, 400);
+        }
+      })();
+    })();
 
     // Test hooks.
     window.__ORA.getCinema = function(){
