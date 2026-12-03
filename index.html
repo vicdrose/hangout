@@ -962,6 +962,8 @@
     const SCREEN_H = 3.66;               // matches #cinema-screen height
     const PROJ_W = 1280;                 // iframe's virtual pixel size
     const PROJ_H = 720;
+    const AUDIO_NEAR = 3;                // full volume within 3 m of the screen
+    const AUDIO_FAR = 13;                // silent at 13 m and beyond
 
     let shared = { videoId: DEFAULT_VIDEO, playing: false, time: 0, anchor: performance.now(), by: null };
     let controlsOpen = false;
@@ -980,6 +982,10 @@
     let musicPausedForCinema = false;
     let hideTimer = null;
     let lastRequestAt = 0;
+    let userMuted = false;
+    let _audioAt = -1;
+    let _lastVolume = -1;
+    let _distance = Infinity;
 
     const projLayer = document.getElementById('cinema-3d');
     const proj = document.getElementById('cinema-proj');
@@ -1093,6 +1099,7 @@
             if(projLayer) projLayer.classList.add('ready');
             applySharedToPlayer();
             checkPlayback();
+            updateProximityAudio(true);
           },
           onStateChange: onPlayerState,
           onError: function(){ setChip('video unavailable'); }
@@ -1337,11 +1344,41 @@
 
     function toggleMute(){
       if(!ytPlayerReady) return;
-      try {
-        if(ytPlayer.isMuted()) ytPlayer.unMute();
-        else ytPlayer.mute();
-        if(muteBtn) muteBtn.textContent = ytPlayer.isMuted() ? '🔇' : '🔊';
-      } catch(e){}
+      userMuted = !userMuted;
+      if(muteBtn) muteBtn.textContent = userMuted ? '🔇' : '🔊';
+      updateProximityAudio(true);
+    }
+
+    // The film is spatial: you only hear it while you're near the screen.
+    function volumeForDistance(d){
+      if(d <= AUDIO_NEAR) return 100;
+      if(d >= AUDIO_FAR) return 0;
+      const t = (AUDIO_FAR - d) / (AUDIO_FAR - AUDIO_NEAR);
+      return Math.round(100 * t * t * (3 - 2 * t));
+    }
+
+    function updateProximityAudio(force){
+      if(!ytPlayerReady || !ytPlayer || ytFallback) return;
+      const now = performance.now();
+      if(!force && now - _audioAt < 200) return;
+      _audioAt = now;
+      const sceneEl = document.querySelector('a-scene');
+      const cam = sceneEl && sceneEl.camera;
+      if(!cam) return;
+      cam.updateMatrixWorld();
+      cam.getWorldPosition(_pcam);
+      if(screenEl && screenEl.object3D){
+        screenEl.object3D.updateWorldMatrix(true, false);
+        _pcenter.setFromMatrixPosition(screenEl.object3D.matrixWorld);
+      } else {
+        _pcenter.set(7, 3.2, -54);
+      }
+      _distance = _pcam.distanceTo(_pcenter);
+      const vol = userMuted ? 0 : volumeForDistance(_distance);
+      if(force || Math.abs(vol - _lastVolume) >= 2){
+        try { ytPlayer.setVolume(vol); } catch(e){}
+        _lastVolume = vol;
+      }
     }
 
     function loadFromInput(){
@@ -1574,6 +1611,7 @@
     // Keep the iframe glued to the screen from any angle/distance.
     (function projectionLoop(){
       try { updateProjection(); } catch(e){ /* scene not ready yet */ }
+      try { updateProximityAudio(); } catch(e){ /* player not ready yet */ }
       requestAnimationFrame(projectionLoop);
     })();
 
@@ -1591,9 +1629,6 @@
     // Start the player early so the screen shows the film instead of a blank panel.
     setTimeout(function(){ withYT(createPlayer); }, 1200);
 
-    // Show the remote briefly on arrival so people know how to pick a video.
-    setTimeout(openCinema, 1800);
-
     // Test hooks.
     window.__ORA.getCinema = function(){
       return {
@@ -1603,7 +1638,17 @@
         open: controlsOpen,
         playerReady: ytPlayerReady,
         fallback: ytFallback,
-        projected: _projVisible
+        projected: _projVisible,
+        volume: _lastVolume
+      };
+    };
+    window.__ORA.getCinemaAudio = function(){
+      return {
+        distance: isFinite(_distance) ? +_distance.toFixed(2) : null,
+        volume: _lastVolume,
+        userMuted: userMuted,
+        fullWithin: AUDIO_NEAR,
+        silentBeyond: AUDIO_FAR
       };
     };
     window.__ORA.getCinemaProjection = function(){
