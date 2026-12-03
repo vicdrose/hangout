@@ -94,6 +94,126 @@
       pointer-events: none;
     }
     .joy.active { display: block; }
+
+    /* ---------- shared cinema (YouTube) ---------- */
+    #cinema-overlay{
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(6,5,12,0.90);
+      -webkit-backdrop-filter: blur(3px);
+      backdrop-filter: blur(3px);
+      font-family: Arial, sans-serif;
+    }
+    #cinema-overlay.open { display: flex; }
+    .cinema-panel{
+      width: min(960px, 96vw);
+      background: #120f1b;
+      color: #f0e9ff;
+      border: 1px solid rgba(150,120,255,0.45);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 80px rgba(0,0,0,0.7);
+    }
+    .cinema-head{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: linear-gradient(90deg,#231a3d,#171226);
+      border-bottom: 1px solid rgba(150,120,255,0.25);
+    }
+    .cinema-title { font-size: 15px; font-weight: bold; letter-spacing: 0.3px; }
+    .cinema-sync{
+      font-size: 11px;
+      color: #c9aaff;
+      border: 1px solid rgba(201,170,255,0.5);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .cinema-head .spacer { flex: 1; }
+    .cinema-close{
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: #f0e9ff;
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+    .cinema-close:hover { background: rgba(255,255,255,0.12); }
+    .cinema-screen{
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+    }
+    .cinema-screen iframe,
+    .cinema-screen #yt-player{
+      position: absolute;
+      inset: 0;
+      width: 100% !important;
+      height: 100% !important;
+      border: 0;
+    }
+    #cinema-tap{
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      display: none;
+      z-index: 5;
+      background: #6d4cff;
+      color: #fff;
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    }
+    #cinema-tap.show { display: block; }
+    .cinema-bar{
+      display: flex;
+      gap: 8px;
+      padding: 12px 14px;
+      background: #171226;
+    }
+    .cinema-bar input{
+      flex: 1;
+      min-width: 0;
+      background: #0e0b16;
+      color: #f0e9ff;
+      border: 1px solid rgba(150,120,255,0.4);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    .cinema-bar input::placeholder { color: rgba(240,233,255,0.45); }
+    .cinema-bar button{
+      background: #6d4cff;
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cinema-bar button:hover { background: #7e5eff; }
+    .cinema-tip{
+      padding: 0 14px 12px;
+      font-size: 11px;
+      opacity: 0.7;
+      background: #171226;
+    }
+    body.cinema-open #joystick { display: none !important; }
   </style>
 </head>
 
@@ -140,6 +260,25 @@
       gltf-model="url(assets/video_game.glb)"
       animation="property: rotation; to: 90 360 0; loop: true; dur: 1800; easing: linear">
     </a-entity>
+  </a-entity>
+
+  <!-- ============ SHARED CINEMA (inside the luxury house) ============ -->
+  <a-entity id="cinema" position="7 0 -54">
+    <a-box width="7.0" height="4.2" depth="0.28" position="0 3.2 0"
+           material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
+    <a-plane width="7.15" height="4.35" position="0 3.2 0.12"
+             material="color:#7f5bff; transparent:true; opacity:0.18; shader:flat"></a-plane>
+    <a-plane class="cinema-hit" width="6.5" height="3.66" position="0 3.2 0.16"
+             material="color:#05050a; shader:flat"></a-plane>
+    <a-circle class="cinema-hit" radius="0.55" position="0 3.2 0.19"
+              material="color:#c9aaff; opacity:0.9; shader:flat"></a-circle>
+    <a-triangle class="cinema-hit" vertex-a="-0.15 -0.2 0" vertex-b="-0.15 0.2 0" vertex-c="0.25 0 0"
+                position="0.03 3.2 0.21" material="color:#1a1030; shader:flat"></a-triangle>
+    <a-text class="cinema-hit" value="WATCH TOGETHER" position="0 1.85 0.2" align="center"
+            color="#f0e9ff" width="6"></a-text>
+    <a-text class="cinema-hit cinema-sub" value="click to open the shared video" position="0 1.55 0.2" align="center"
+            color="#bfa0ff" width="5.5"></a-text>
+    <a-entity light="type:point; intensity:0.5; distance:16; color:#b9a6ff" position="0 3.2 4"></a-entity>
   </a-entity>
 
   <!-- ============ GROUP ORACLE ============ -->
@@ -277,10 +416,10 @@
       wasd-controls
       look-controls>
       <a-sphere class="head" visible="false" random-color></a-sphere>
-      <a-cursor raycaster="objects: .face-back, .face-art, .btn-ring, .btn-face, .oracle-btn a-text;" fuse="false"></a-cursor>
+      <a-cursor raycaster="objects: .face-back, .face-art, .btn-ring, .btn-face, .oracle-btn a-text, .cinema-hit;" fuse="false"></a-cursor>
       <a-entity class="mouse-cursor"
                 cursor="rayOrigin: mouse; fuse: false"
-                raycaster="objects: .face-back, .face-art, .btn-ring, .btn-face, .oracle-btn a-text; far: 200"></a-entity>
+                raycaster="objects: .face-back, .face-art, .btn-ring, .btn-face, .oracle-btn a-text, .cinema-hit; far: 200"></a-entity>
     </a-entity>
   </a-entity>
 
@@ -293,6 +432,28 @@
   <div>🌒 AstroBeats Hangout</div>
   <div class="room" id="hud-room"></div>
   <div class="status" id="hud-status">connecting…</div>
+</div>
+
+<!-- Shared cinema overlay (YouTube, synced for everyone in the room) -->
+<div id="cinema-overlay" aria-hidden="true">
+  <div class="cinema-panel">
+    <div class="cinema-head">
+      <span class="cinema-title">🎬 Watch Together</span>
+      <span class="cinema-sync" id="cinema-sync">synced</span>
+      <span class="spacer"></span>
+      <button class="cinema-close" id="cinema-close" aria-label="Close cinema">✕</button>
+    </div>
+    <div class="cinema-screen">
+      <div id="yt-player"></div>
+      <button id="cinema-tap">Tap to join playback ▶</button>
+    </div>
+    <div class="cinema-bar">
+      <input id="cinema-url" type="text" inputmode="url" autocomplete="off"
+             placeholder="Paste a YouTube link for everyone" />
+      <button id="cinema-load">Load</button>
+    </div>
+    <div class="cinema-tip">Everyone in the hangout watches the same video, synced. Close this panel to walk around — audio keeps playing.</div>
+  </div>
 </div>
 
 <script>
@@ -715,6 +876,7 @@
 
     document.addEventListener('pointerdown', (e) => {
       if(e.pointerType !== 'touch' || lookId !== null) return;
+      if(document.body.classList.contains('cinema-open')) return;
       if(joy.contains(e.target)) return;
       lookId = e.pointerId;
       lookStartX = lookLastX = e.clientX;
@@ -782,6 +944,447 @@
     if(ctx && ctx.state === 'suspended') ctx.resume();
     startMusic();
   }, { once: true });
+
+  // ---------- shared cinema (YouTube, synced across the room) ----------
+  (function(){
+    'use strict';
+
+    const CINEMA_TYPE = 'cinema-sync';
+    const DEFAULT_VIDEO = 'aqz-KE-bpKQ'; // Big Buck Bunny
+    const SEEK_CONFIRM = 2.5;            // seconds of difference that counts as a deliberate seek
+    const DRIFT_FIX = 1.0;               // seconds of drift we silently correct
+    const SETTLE_MS = 5000;              // how long a freshly-applied state stays authoritative
+
+    let shared = { videoId: DEFAULT_VIDEO, playing: false, time: 0, anchor: performance.now(), by: null };
+    let overlayOpen = false;
+    let ytPlayer = null;
+    let ytPlayerReady = false;
+    let loadedVideoId = '';
+    let ytApplying = false;
+    let ytSuppressTimer = null;
+    let ytApiQueued = false;
+    let ytApiReady = false;
+    let ytFallback = false;
+    let resumeMusicAfterCinema = false;
+    let requestTimer = null;
+    let ytSettling = false;
+    let ytSettleUntil = 0;
+    let playedSinceApply = false;
+
+    const overlay = document.getElementById('cinema-overlay');
+    const syncChip = document.getElementById('cinema-sync');
+    const tapBtn = document.getElementById('cinema-tap');
+    const urlInput = document.getElementById('cinema-url');
+    const subLabel = document.querySelector('#cinema .cinema-sub');
+
+    function tryParseCinema(data){
+      if(typeof data === 'string'){
+        try { return JSON.parse(data); } catch(e){ return null; }
+      }
+      if(data && typeof data === 'object') return data;
+      return null;
+    }
+
+    function parseYouTubeId(input){
+      const s = (input || '').trim();
+      if(!s) return null;
+      const m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/);
+      if(m) return m[1];
+      if(/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+      return null;
+    }
+    function parseStartSeconds(input){
+      const m = (input || '').match(/[?&](?:t|start)=(\d+)/);
+      return m ? parseInt(m[1], 10) || 0 : 0;
+    }
+
+    function expectedTime(){
+      return shared.playing
+        ? Math.max(0, shared.time + (performance.now() - shared.anchor) / 1000)
+        : Math.max(0, shared.time);
+    }
+
+    function setChip(text){
+      if(syncChip) syncChip.textContent = text;
+    }
+    function updateCaption(){
+      if(!subLabel) return;
+      subLabel.setAttribute('value', 'now showing · ' + shared.videoId);
+    }
+
+    // ---- YouTube IFrame API (loaded lazily on first open) ----
+    function withYT(cb){
+      if(ytFallback) return;
+      if(ytApiReady){ cb(); return; }
+      ytQueue.push(cb);
+      if(ytApiQueued) return;
+      ytApiQueued = true;
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.onerror = function(){ fallbackIframe(); };
+      document.head.appendChild(tag);
+    }
+    const ytQueue = [];
+    function apiReady(){
+      ytApiReady = true;
+      const queued = ytQueue.splice(0, ytQueue.length);
+      queued.forEach(function(fn){ try { fn(); } catch(e){ console.error('cinema player init failed', e); } });
+    }
+
+    function fallbackIframe(){
+      if(ytFallback || ytPlayer) return;
+      ytFallback = true;
+      const host = document.getElementById('yt-player');
+      if(!host) return;
+      host.innerHTML = '<iframe src="https://www.youtube.com/embed/' + encodeURIComponent(shared.videoId) +
+        '?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+      setChip('embed');
+    }
+
+    function createPlayer(){
+      if(ytFallback || ytPlayer) return;
+      const host = document.getElementById('yt-player');
+      if(!host || !window.YT || !window.YT.Player) return;
+      const vars = { rel: 0, playsinline: 1, modestbranding: 1, controls: 1, enablejsapi: 1 };
+      if(location.protocol === 'http:' || location.protocol === 'https:'){
+        vars.origin = location.origin;
+      }
+      ytPlayer = new YT.Player('yt-player', {
+        width: '100%',
+        height: '100%',
+        videoId: shared.videoId,
+        playerVars: vars,
+        events: {
+          onReady: function(){
+            ytPlayerReady = true;
+            loadedVideoId = shared.videoId;
+            applySharedToPlayer();
+          },
+          onStateChange: onPlayerState,
+          onError: function(){ setChip('video unavailable'); }
+        }
+      });
+    }
+
+    function checkPlayback(){
+      if(!ytPlayerReady || !tapBtn) return;
+      const S = window.YT.PlayerState;
+      let st = null;
+      try { st = ytPlayer.getPlayerState(); } catch(e){ return; }
+      const need = overlayOpen && shared.playing && st !== S.PLAYING && st !== S.BUFFERING;
+      tapBtn.classList.toggle('show', !!need);
+    }
+
+    function applySharedToPlayer(){
+      if(!ytPlayerReady || !ytPlayer) return;
+      const t = expectedTime();
+      const videoChanged = (shared.videoId !== loadedVideoId);
+      ytApplying = true;
+      // Ignore this player's own load/buffer/play events until it reaches the
+      // authoritative position, otherwise a slow load would broadcast a stale
+      // time and corrupt the room.
+      ytSettling = true;
+      ytSettleUntil = performance.now() + SETTLE_MS;
+      playedSinceApply = false;
+      try {
+        if(videoChanged){
+          loadedVideoId = shared.videoId;
+          if(shared.playing){
+            ytPlayer.loadVideoById(shared.videoId, t);
+          } else {
+            ytPlayer.cueVideoById(shared.videoId, t);
+          }
+        } else {
+          if(Math.abs((ytPlayer.getCurrentTime() || 0) - t) > DRIFT_FIX){
+            ytPlayer.seekTo(t, true);
+          }
+          if(shared.playing) ytPlayer.playVideo();
+          else ytPlayer.pauseVideo();
+        }
+      } catch(e){ /* player may not be fully ready */ }
+      clearTimeout(ytSuppressTimer);
+      ytSuppressTimer = setTimeout(function(){ ytApplying = false; checkPlayback(); }, 900);
+      setTimeout(checkPlayback, 1200);
+    }
+
+    function onPlayerState(event){
+      const S = window.YT.PlayerState;
+      if(event.data === S.PLAYING && ytSettling) playedSinceApply = true;
+      if(ytApplying){ checkPlayback(); return; }
+      if(ytSettling){
+        // Loading / buffering events carry stale positions. Stay on the
+        // authoritative state until this player has caught up.
+        checkPlayback();
+        return;
+      }
+      if(event.data === S.PLAYING || event.data === S.PAUSED || event.data === S.ENDED){
+        const t = (event.data === S.ENDED) ? 0 : (ytPlayer.getCurrentTime() || 0);
+        commitLocal(event.data === S.PLAYING, t);
+      }
+      checkPlayback();
+    }
+
+    function commitLocal(playing, time){
+      shared.playing = !!playing;
+      shared.time = Math.max(0, time || 0);
+      shared.anchor = performance.now();
+      if(window.NAF && NAF.clientId) shared.by = NAF.clientId;
+      ytSettling = false;
+      playedSinceApply = false;
+      setChip('synced');
+      broadcastState();
+    }
+
+    function currentTime(){
+      if(ytPlayerReady && ytPlayer && !ytSettling && loadedVideoId === shared.videoId){
+        try {
+          const t = ytPlayer.getCurrentTime();
+          if(isFinite(t) && t >= 0) return t;
+        } catch(e){ /* not ready */ }
+      }
+      return expectedTime();
+    }
+
+    function broadcastState(){
+      if(!networkingReady || !window.NAF || !NAF.clientId) return;
+      const t = currentTime();
+      shared.time = t;
+      shared.anchor = performance.now();
+      try {
+        NAF.connection.broadcastData(CINEMA_TYPE, JSON.stringify({
+          kind: 'state',
+          videoId: shared.videoId,
+          playing: shared.playing,
+          time: t,
+          by: shared.by,
+          sender: NAF.clientId,
+          ts: Date.now()
+        }));
+      } catch(e){ /* fine */ }
+    }
+
+    function requestState(){
+      if(!networkingReady || !window.NAF || !NAF.clientId) return;
+      const ask = function(any){
+        try {
+          NAF.connection.broadcastData(CINEMA_TYPE, JSON.stringify({
+            kind: 'request', by: NAF.clientId, sender: NAF.clientId, any: !!any
+          }));
+        } catch(e){ /* fine */ }
+      };
+      ask(false);
+      clearTimeout(requestTimer);
+      // If the last actor left, ask everyone as a fallback.
+      requestTimer = setTimeout(function(){ ask(true); }, 1500);
+    }
+
+    function onRemote(msg){
+      if(!msg) return;
+      if(msg.sender && window.NAF && NAF.clientId && msg.sender === NAF.clientId) return;
+      if(msg.kind === 'request'){
+        const isActor = !!(shared.by && window.NAF && NAF.clientId && shared.by === NAF.clientId);
+        if(msg.any || isActor) broadcastState();
+        return;
+      }
+      if(msg.kind !== 'state' || !msg.videoId) return;
+      if(window.NAF && NAF.clientId && msg.by === NAF.clientId && msg.sender === NAF.clientId) return;
+
+      shared.videoId = msg.videoId;
+      shared.playing = !!msg.playing;
+      shared.time = Math.max(0, Number(msg.time) || 0);
+      shared.anchor = performance.now();
+      shared.by = msg.by || null;
+      updateCaption();
+      setChip('synced');
+
+      if(ytPlayerReady) applySharedToPlayer();
+      else if(overlayOpen) withYT(createPlayer);
+    }
+
+    // ---- overlay open / close ----
+    function pauseMusicForCinema(){
+      const bg = bgMusicEl();
+      if(bg && bg.components.sound && bg.components.sound.isPlaying){
+        resumeMusicAfterCinema = true;
+        try { bg.components.sound.pauseSound(); } catch(e){}
+      }
+    }
+    function resumeMusicAfterCinemaIfNeeded(){
+      if(!resumeMusicAfterCinema) return;
+      resumeMusicAfterCinema = false;
+      const bg = bgMusicEl();
+      if(bg && bg.components.sound && !bg.components.sound.isPlaying){
+        try { bg.components.sound.playSound(); } catch(e){}
+      }
+    }
+
+    function openCinema(){
+      if(overlayOpen) return;
+      overlayOpen = true;
+      if(overlay){
+        overlay.classList.add('open');
+        overlay.setAttribute('aria-hidden', 'false');
+      }
+      document.body.classList.add('cinema-open');
+      // Background music starts on the same click, so pause it a beat later.
+      setTimeout(pauseMusicForCinema, 250);
+      setChip('synced');
+      withYT(createPlayer);
+      if(ytPlayerReady) applySharedToPlayer();
+      requestState();
+    }
+
+    function closeCinema(){
+      if(!overlayOpen) return;
+      overlayOpen = false;
+      if(overlay){
+        overlay.classList.remove('open');
+        overlay.setAttribute('aria-hidden', 'true');
+      }
+      document.body.classList.remove('cinema-open');
+      if(tapBtn) tapBtn.classList.remove('show');
+      resumeMusicAfterCinemaIfNeeded();
+    }
+
+    function loadFromInput(){
+      const raw = urlInput ? urlInput.value : '';
+      const id = parseYouTubeId(raw);
+      if(!id){
+        if(urlInput){
+          urlInput.value = '';
+          urlInput.placeholder = "That doesn't look like a YouTube link";
+        }
+        return;
+      }
+      const start = parseStartSeconds(raw);
+      shared.videoId = id;
+      shared.playing = true;
+      shared.time = start;
+      shared.anchor = performance.now();
+      if(window.NAF && NAF.clientId) shared.by = NAF.clientId;
+      loadedVideoId = ''; // force a fresh load
+      if(urlInput) urlInput.value = '';
+      updateCaption();
+      setChip('synced');
+      broadcastState();
+      if(overlayOpen) withYT(createPlayer);
+      if(ytPlayerReady) applySharedToPlayer();
+    }
+
+    // ---- wiring ----
+    const closeBtn = document.getElementById('cinema-close');
+    const loadBtn = document.getElementById('cinema-load');
+    if(closeBtn) closeBtn.addEventListener('click', closeCinema);
+    if(loadBtn) loadBtn.addEventListener('click', loadFromInput);
+    if(urlInput){
+      urlInput.addEventListener('keydown', function(e){
+        e.stopPropagation();
+        if(e.key === 'Enter') loadFromInput();
+      });
+    }
+    if(overlay){
+      overlay.addEventListener('keydown', function(e){
+        e.stopPropagation();
+        if(e.key === 'Escape') closeCinema();
+      });
+      overlay.addEventListener('click', function(e){ e.stopPropagation(); });
+    }
+    if(tapBtn){
+      tapBtn.addEventListener('click', function(){
+        if(!ytPlayerReady) return;
+        ytSettling = false;
+        playedSinceApply = false;
+        ytApplying = true;
+        try {
+          ytPlayer.seekTo(expectedTime(), true);
+          ytPlayer.playVideo();
+        } catch(e){}
+        clearTimeout(ytSuppressTimer);
+        ytSuppressTimer = setTimeout(function(){ ytApplying = false; checkPlayback(); }, 900);
+      });
+    }
+    const cinemaEl = document.getElementById('cinema');
+    if(cinemaEl) cinemaEl.addEventListener('click', openCinema);
+    window.addEventListener('onYouTubeIframeAPIReady', apiReady);
+    // The API calls this global directly.
+    window.onYouTubeIframeAPIReady = apiReady;
+
+    // Local seek detection / drift correction (runs even when the panel is closed).
+    setInterval(function(){
+      if(!ytPlayerReady || !ytPlayer) return;
+      const S = window.YT.PlayerState;
+      let st = null, cur = 0;
+      try { st = ytPlayer.getPlayerState(); cur = ytPlayer.getCurrentTime() || 0; } catch(e){ return; }
+      const playingNow = (st === S.PLAYING);
+      const expected = expectedTime();
+      const diff = cur - expected;
+
+      if(ytSettling){
+        if(playingNow) playedSinceApply = true;
+        // Converged once this player sits at the authoritative position in the
+        // same play/pause state. A PLAYING event is required for playback so a
+        // still-loading player cannot "converge" on a coincidentally close time.
+        const converged = (loadedVideoId === shared.videoId) &&
+          (playingNow === shared.playing) &&
+          (!shared.playing || playedSinceApply) &&
+          Math.abs(diff) <= DRIFT_FIX;
+        if(converged || performance.now() > ytSettleUntil){
+          ytSettling = false;
+          playedSinceApply = false;
+        } else {
+          // Keep pulling the player toward the authoritative position while it
+          // loads, but never broadcast from here.
+          if(Math.abs(diff) > DRIFT_FIX && !ytApplying){
+            ytApplying = true;
+            try { ytPlayer.seekTo(expected, true); } catch(e){}
+            clearTimeout(ytSuppressTimer);
+            ytSuppressTimer = setTimeout(function(){ ytApplying = false; }, 400);
+          }
+          checkPlayback();
+          return;
+        }
+      }
+
+      if(overlayOpen && !ytApplying && playingNow === shared.playing && Math.abs(diff) > SEEK_CONFIRM){
+        commitLocal(playingNow, cur);
+        return;
+      }
+      if(shared.playing && playingNow && !ytApplying && Math.abs(diff) > DRIFT_FIX){
+        ytApplying = true;
+        try { ytPlayer.seekTo(expected, true); } catch(e){}
+        clearTimeout(ytSuppressTimer);
+        ytSuppressTimer = setTimeout(function(){ ytApplying = false; }, 700);
+      }
+      checkPlayback();
+    }, 1000);
+
+    // Subscribe as soon as NAF is available.
+    (function waitForCinemaNAF(){
+      if(window.NAF && NAF.connection && NAF.connection.subscribeToDataChannel){
+        NAF.connection.subscribeToDataChannel(CINEMA_TYPE, function(clientId, type, data){
+          onRemote(tryParseCinema(data));
+        });
+      } else {
+        setTimeout(waitForCinemaNAF, 200);
+      }
+    })();
+
+    // Test hooks.
+    window.__ORA.getCinema = function(){
+      return {
+        videoId: shared.videoId,
+        playing: shared.playing,
+        time: +shared.time.toFixed(2),
+        open: overlayOpen,
+        playerReady: ytPlayerReady,
+        fallback: ytFallback
+      };
+    };
+    window.__ORA.openCinema = openCinema;
+    window.__ORA.closeCinema = closeCinema;
+    window.__ORA.cinemaInject = function(msg){ onRemote(msg); };
+    window.__ORA.cinemaLoad = function(input){ if(urlInput) urlInput.value = input; loadFromInput(); };
+  })();
 
   if(document.readyState === 'loading'){
     document.addEventListener('DOMContentLoaded', boot);
