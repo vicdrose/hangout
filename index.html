@@ -44,6 +44,80 @@
     };
   </script>
 
+  <script>
+    // Simple animated water surface for the house pool.
+    AFRAME.registerComponent('pool-water', {
+      schema: {
+        color: { type: 'color', default: '#2db8d8' },
+        opacity: { type: 'number', default: 0.72 },
+        speed: { type: 'number', default: 1.0 }
+      },
+      init: function () {
+        const d = this.data;
+        const geo = new THREE.PlaneGeometry(1, 1, 24, 24);
+        this.uniforms = {
+          uTime: { value: 0 },
+          uColor: { value: new THREE.Color(d.color) },
+          uOpacity: { value: d.opacity },
+          uSpeed: { value: d.speed }
+        };
+        this.mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          uniforms: this.uniforms,
+          vertexShader: [
+            'uniform float uTime;',
+            'uniform float uSpeed;',
+            'varying vec2 vUv;',
+            'varying float vWave;',
+            'void main(){',
+            '  vUv = uv;',
+            '  vec3 pos = position;',
+            '  float t = uTime * uSpeed;',
+            '  float w1 = sin((pos.x * 6.0 + t * 1.2)) * 0.015;',
+            '  float w2 = sin((pos.y * 7.0 - t * 1.5)) * 0.012;',
+            '  float w3 = sin((pos.x + pos.y) * 4.0 + t * 0.9) * 0.01;',
+            '  pos.z += w1 + w2 + w3;',
+            '  vWave = pos.z;',
+            '  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);',
+            '}'
+          ].join('\n'),
+          fragmentShader: [
+            'uniform vec3 uColor;',
+            'uniform float uOpacity;',
+            'uniform float uTime;',
+            'uniform float uSpeed;',
+            'varying vec2 vUv;',
+            'varying float vWave;',
+            'void main(){',
+            '  vec2 uv = vUv;',
+            '  float t = uTime * uSpeed;',
+            '  float r1 = sin((uv.x + uv.y * 1.3) * 22.0 + t * 1.4) * 0.04;',
+            '  float r2 = sin((uv.x * 2.4 - uv.y) * 18.0 - t * 1.1) * 0.03;',
+            '  float shade = 0.88 + vWave * 4.0 + r1 + r2;',
+            '  vec3 col = uColor * shade;',
+            '  vec3 highlight = vec3(0.78, 0.96, 1.0);',
+            '  col = mix(col, highlight, smoothstep(0.015, 0.05, vWave + r1 * 0.5));',
+            '  float edge = smoothstep(0.0, 0.08, uv.x) * smoothstep(0.0, 0.08, uv.y) * smoothstep(0.0, 0.08, 1.0-uv.x) * smoothstep(0.0, 0.08, 1.0-uv.y);',
+            '  gl_FragColor = vec4(col, uOpacity * (0.85 + edge * 0.15));',
+            '}'
+          ].join('\n')
+        });
+        this.mesh = new THREE.Mesh(geo, this.mat);
+        this.el.setObject3D('mesh', this.mesh);
+      },
+      tick: function (time) {
+        if (this.uniforms) this.uniforms.uTime.value = time / 1000;
+      },
+      remove: function () {
+        if (this.el.getObject3D('mesh')) this.el.removeObject3D('mesh');
+        if (this.mat) this.mat.dispose();
+        if (this.mesh && this.mesh.geometry) this.mesh.geometry.dispose();
+      }
+    });
+  </script>
+
   <style>
     body { margin: 0; overflow: hidden; }
     .hud {
@@ -297,6 +371,11 @@
 
   <a-entity position="0 .5 -55">
     <a-entity gltf-model="url(assets/Luxury_House.glb)"></a-entity>
+
+  <!-- Pool water: covers the exposed grass in the small pool (forward-right from spawn) -->
+  <a-entity id="pool-water-surface"
+            pool-water="color: #2ec8df; opacity: 0.72; speed: 1.0"
+            position="7 0.56 -6" rotation="-90 0 0" scale="3 3 1"></a-entity>
   </a-entity>
 
   <a-entity position="-13 2.5 -50">
@@ -472,6 +551,9 @@
   <div class="room" id="hud-room"></div>
   <div class="status" id="hud-status">connecting…</div>
 </div>
+
+<!-- Temporary coord helper (remove after pool placement) -->
+<div id="coord-debug" style="position:fixed;right:14px;bottom:14px;z-index:500;background:rgba(0,0,0,0.72);color:#7fffd4;font:12px/1.6 monospace;padding:8px 10px;border-radius:8px;pointer-events:none;white-space:pre;min-width:220px">coords loading…</div>
 
 <!-- Media controls: mic + video (video also toggles with Tab) -->
 <div id="media-controls" aria-label="Media controls">
@@ -1779,6 +1861,33 @@
   } else {
     boot();
   }
+})();
+</script>
+
+<script>
+(function(){
+  // Temporary on-screen coordinates to help place the pool water.
+  const el = document.getElementById('coord-debug');
+  function fmt(n){ return (Math.round(n * 100) / 100).toFixed(2); }
+  function tick(){
+    const rig = document.getElementById('rig');
+    const player = document.getElementById('player');
+    const water = document.getElementById('pool-water-surface');
+    const obj = (player && player.object3D) || (rig && rig.object3D);
+    if(el && obj){
+      const p = new THREE.Vector3();
+      obj.getWorldPosition(p);
+      const rot = obj.rotation ? obj.rotation : {y:0};
+      const yaw = ((rot.y * 180 / Math.PI) % 360).toFixed(1);
+      const wp = water && water.object3D ? water.object3D.getWorldPosition(new THREE.Vector3()) : null;
+      el.textContent =
+        'player x: ' + fmt(p.x) + '  y: ' + fmt(p.y) + '  z: ' + fmt(p.z) + '\n' +
+        'yaw: ' + yaw + '°\n' +
+        (wp ? ('water  x: ' + fmt(wp.x) + '  y: ' + fmt(wp.y) + '  z: ' + fmt(wp.z)) : 'water: (not found)');
+    }
+    requestAnimationFrame(tick);
+  }
+  if(el) requestAnimationFrame(tick);
 })();
 </script>
 
