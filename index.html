@@ -2109,6 +2109,9 @@
         lookSpeed: { default: 3.6 },
         deadzone: { default: 0.2 }
       },
+      init: function(){
+        this._prevButtons = {};
+      },
       tick: function(time, dt){
         if(!dt) return;
         const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -2130,6 +2133,45 @@
           const v = (gp.axes && gp.axes.length > i) ? gp.axes[i] : 0;
           return Math.abs(v) < dz ? 0 : v;
         };
+        const btnPressed = (i) => {
+          const b = gp.buttons && gp.buttons[i];
+          return !!(b && (b.pressed || b.value > 0.5));
+        };
+        const btnJustPressed = (i) => {
+          const now = btnPressed(i);
+          const prev = !!this._prevButtons[i];
+          this._prevButtons[i] = now;
+          return now && !prev;
+        };
+
+        // Left bumper (LB, button 4): toggle video on/off like Tab.
+        if(btnJustPressed(4)){
+          if(window.__ORA && typeof window.__ORA.toggleCamera === 'function') window.__ORA.toggleCamera();
+        }
+
+        // Left trigger (LT, button 6): act like a tap/click (center cursor interaction).
+        if(btnJustPressed(6)){
+          const canvas = this.el.sceneEl && this.el.sceneEl.canvas;
+          if(canvas){
+            const rect = canvas.getBoundingClientRect();
+            const x = rect.left + rect.width / 2;
+            const y = rect.top + rect.height / 2;
+            ['mousedown','mouseup','click'].forEach(function(type){
+              canvas.dispatchEvent(new MouseEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                view: window,
+                clientX: x,
+                clientY: y,
+                button: 0,
+                buttons: 1
+              }));
+            });
+          }
+        }
+        // Ensure other watched buttons update edge state if needed.
+        this._prevButtons[6] = btnPressed(6);
+        this._prevButtons[4] = btnPressed(4);
 
         // Left stick: move (axes 0=x, 1=y)
         const lx = ax(0);
