@@ -1969,7 +1969,7 @@
         const feetY = y - this.data.eyeHeight;
         const origin = this.tmp.set(x, y + 2.0, z);
         this.raycaster.set(origin, this.down);
-        this.raycaster.far = 12;
+        this.raycaster.far = 20;
         const hits = this.raycaster.intersectObjects(this.collidables, false);
         if(!hits.length) return null;
         // Pick highest surface within reachable range (prevents snapping to upper floors overhead).
@@ -1978,8 +1978,25 @@
         for(let i=0; i<hits.length; i++){
           const h = hits[i].point.y;
           if(h > feetY + limitUp) continue;
-          if(h < feetY - 6) continue;
+          if(h < feetY - 8) continue;
           if(best === null || h > best) best = h;
+        }
+        return best;
+      },
+      _groundHeightAny: function(x, y, z){
+        // Fallback: nearest surface to current feet (recovery when out of normal range).
+        const feetY = y - this.data.eyeHeight;
+        const origin = this.tmp.set(x, Math.max(y, 10) + 10, z);
+        this.raycaster.set(origin, this.down);
+        this.raycaster.far = 80;
+        const hits = this.raycaster.intersectObjects(this.collidables, false);
+        if(!hits.length) return null;
+        let best = null;
+        let bestDist = Infinity;
+        for(let i=0; i<hits.length; i++){
+          const h = hits[i].point.y;
+          const d = Math.abs(h - feetY);
+          if(d < bestDist){ bestDist = d; best = h; }
         }
         return best;
       },
@@ -2024,6 +2041,14 @@
         // Refresh collidables lazily if none yet (model may have loaded)
         if(this.collidables.length === 0) this._refreshCollidables();
 
+        // If world not ready yet, don't fall through unloaded ground.
+        if(this.collidables.length === 0){
+          this.velY = 0;
+          this.onGround = true;
+          this.lastGood.copy(pos);
+          return;
+        }
+
         // Gamepad jump (A button = 0 on standard mapping)
         const pads = navigator.getGamepads ? navigator.getGamepads() : [];
         for(let i=0; i<pads.length; i++){
@@ -2057,7 +2082,23 @@
 
         // Ground snap
         const maxUp = this.onGround ? this.data.stepHeight : 0.15;
-        const ground = this._groundHeightAt(pos.x, pos.y, pos.z, maxUp);
+        let ground = this._groundHeightAt(pos.x, pos.y, pos.z, maxUp);
+        if(ground === null){
+          // Recovery fallback (e.g. fell below range / loaded late): snap to nearest ground below.
+          const any = this._groundHeightAny(pos.x, pos.y, pos.z);
+          if(any !== null){
+            const feetY = pos.y - this.data.eyeHeight;
+            // If below or far from normal range, recover to that surface.
+            if(feetY < any - 0.1 || feetY > any + 3){
+              ground = any;
+              pos.y = any + this.data.eyeHeight;
+              this.velY = 0;
+              this.onGround = true;
+              this.lastGood.copy(pos);
+              return;
+            }
+          }
+        }
         if(ground !== null){
           const targetY = ground + this.data.eyeHeight;
           // Step-up / landing: only snap when at or below target (or small step)
@@ -2073,12 +2114,13 @@
             this.onGround = false;
           }
         } else {
-          // No ground found; keep falling but clamp to avoid infinite fall
+          // No ground found at all; keep falling but recover.
           this.onGround = false;
-          if(pos.y < -20){
+          if(pos.y < -10){
             pos.y = this.data.eyeHeight + 0.5;
             this.velY = 0;
             pos.x = 0; pos.z = 0;
+            this.onGround = true;
           }
         }
 
