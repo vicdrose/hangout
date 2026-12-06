@@ -1903,7 +1903,7 @@
         jumpSpeed: { default: 7.5 },
         eyeHeight: { default: 1.6 },
         radius: { default: 0.35 },
-        stepHeight: { default: 0.5 }
+        stepHeight: { default: 0.6 }
       },
       init: function(){
         this.velY = 0;
@@ -1988,7 +1988,8 @@
         const dist = dir.length();
         if(dist < 0.0001) return false;
         dir.multiplyScalar(1 / dist);
-        const heights = [0.2, 0.9, 1.4]; // relative to feet
+        // Start above stepHeight so stair risers don't block; ground snap handles stepping up.
+        const heights = [this.data.stepHeight + 0.1, 0.9, 1.4]; // relative to feet
         const feetY = from.y - this.data.eyeHeight;
         for(let i=0; i<heights.length; i++){
           const origin = this.tmp3.set(from.x, feetY + heights[i], from.z);
