@@ -394,11 +394,11 @@
   <!-- Pool water: covers the exposed grass in the small pool -->
   <a-entity id="pool-water-surface"
             pool-water="color: #2ec8df; opacity: 0.72; speed: 1.0"
-            position="29.58 0.48 -52.58" rotation="-90 0 0" scale="10.15 10.13 1"></a-entity>
+            position="29.58 0.56 -52.58" rotation="-90 0 0" scale="10.15 10.13 1"></a-entity>
   <!-- Solid pool floor under water so grass doesn't show through -->
   <a-plane id="pool-water-floor"
-           position="29.58 0.42 -52.58" rotation="-90 0 0" width="10.15" height="10.13"
-           material="color: #3cc7b8; shader: flat; side: double"></a-plane>
+           position="29.58 0.52 -52.58" rotation="-90 0 0" width="10.15" height="10.13"
+           material="color: #3cc7b8; shader: flat; side: double; opacity: 1; transparent: false"></a-plane>
 
   <a-entity position="-13 2.5 -50">
     <a-entity
