@@ -1888,6 +1888,92 @@
 
 <script>
 (function(){
+  // Gamepad controls: left stick moves, right stick looks (Xbox/standard mapping).
+  function registerGamepadControls(){
+    if(!window.AFRAME || AFRAME.components['gamepad-controls']) return;
+    AFRAME.registerComponent('gamepad-controls', {
+      schema: {
+        moveSpeed: { default: 3.5 },
+        lookSpeed: { default: 1.8 },
+        deadzone: { default: 0.2 }
+      },
+      tick: function(time, dt){
+        if(!dt) return;
+        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        let gp = null;
+        for(let i=0; i<pads.length; i++){
+          const p = pads[i];
+          if(p && p.connected && p.mapping === 'standard'){ gp = p; break; }
+        }
+        if(!gp){
+          for(let i=0; i<pads.length; i++){
+            const p = pads[i];
+            if(p && p.connected){ gp = p; break; }
+          }
+        }
+        if(!gp) return;
+
+        const dz = this.data.deadzone;
+        const ax = (i) => {
+          const v = (gp.axes && gp.axes.length > i) ? gp.axes[i] : 0;
+          return Math.abs(v) < dz ? 0 : v;
+        };
+
+        // Left stick: move (axes 0=x, 1=y)
+        const lx = ax(0);
+        const ly = ax(1);
+        if(lx !== 0 || ly !== 0){
+          const speed = this.data.moveSpeed * (dt / 1000);
+          const obj = this.el.object3D;
+          // Forward direction from camera yaw (ignore pitch)
+          const yaw = (this.el.components['look-controls'] && this.el.components['look-controls'].yawObject)
+            ? this.el.components['look-controls'].yawObject.rotation.y
+            : obj.rotation.y;
+          const forwardX = -Math.sin(yaw);
+          const forwardZ = -Math.cos(yaw);
+          const rightX = Math.cos(yaw);
+          const rightZ = -Math.sin(yaw);
+          // ly: -1 is forward on standard gamepads
+          obj.position.x += (rightX * lx + forwardX * (-ly)) * speed;
+          obj.position.z += (rightZ * lx + forwardZ * (-ly)) * speed;
+        }
+
+        // Right stick: look (axes 2=x, 3=y)
+        const rx = ax(2);
+        const ry = ax(3);
+        if(rx !== 0 || ry !== 0){
+          const lookSpeed = this.data.lookSpeed * (dt / 1000);
+          const lc = this.el.components['look-controls'];
+          if(lc && lc.yawObject && lc.pitchObject){
+            lc.yawObject.rotation.y -= rx * lookSpeed;
+            lc.pitchObject.rotation.x -= ry * lookSpeed;
+            const maxPitch = Math.PI / 2 - 0.01;
+            lc.pitchObject.rotation.x = Math.max(-maxPitch, Math.min(maxPitch, lc.pitchObject.rotation.x));
+          } else {
+            this.el.object3D.rotation.y -= rx * lookSpeed;
+            this.el.object3D.rotation.x -= ry * lookSpeed;
+            const maxPitch = Math.PI / 2 - 0.01;
+            this.el.object3D.rotation.x = Math.max(-maxPitch, Math.min(maxPitch, this.el.object3D.rotation.x));
+          }
+        }
+      }
+    });
+  }
+  registerGamepadControls();
+  // Attach after registration (scene may already be initialized).
+  function attach(){
+    const playerEl = document.getElementById('player');
+    if(playerEl && !playerEl.getAttribute('gamepad-controls')){
+      playerEl.setAttribute('gamepad-controls', '');
+    }
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach);
+  else attach();
+})();
+</script>
+
+<script>
+(function(){
   'use strict';
   let micOn = true;
   const btn = document.getElementById('mic-toggle');
