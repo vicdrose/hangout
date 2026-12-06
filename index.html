@@ -558,7 +558,7 @@
       id="player"
       networked="template:#avatar-template; attachTemplateToLocal:false;"
       camera
-      position="0 1.6 0"
+      position="0 2.1 0"
       wasd-controls
       look-controls>
       <a-sphere class="head" visible="false" random-color></a-sphere>
@@ -1889,6 +1889,203 @@
   } else {
     boot();
   }
+})();
+</script>
+
+<script>
+(function(){
+  // Simple physics: gravity, jump, ground snap, and basic wall collision.
+  function registerSimplePhysics(){
+    if(!window.AFRAME || AFRAME.components['simple-physics']) return;
+    AFRAME.registerComponent('simple-physics', {
+      schema: {
+        gravity: { default: 20 },
+        jumpSpeed: { default: 7.5 },
+        eyeHeight: { default: 1.6 },
+        radius: { default: 0.35 },
+        stepHeight: { default: 0.45 }
+      },
+      init: function(){
+        this.velY = 0;
+        this.onGround = false;
+        this.raycaster = new THREE.Raycaster();
+        this.down = new THREE.Vector3(0, -1, 0);
+        this.tmp = new THREE.Vector3();
+        this.tmp2 = new THREE.Vector3();
+        this.tmp3 = new THREE.Vector3();
+        this.lastGood = new THREE.Vector3();
+        this.collidables = [];
+        this.jumpQueued = false;
+        this._onKeyDown = this._onKeyDown.bind(this);
+        this._refreshCollidables = this._refreshCollidables.bind(this);
+        window.addEventListener('keydown', this._onKeyDown);
+        this.el.sceneEl.addEventListener('model-loaded', this._refreshCollidables);
+        this.el.sceneEl.addEventListener('loaded', this._refreshCollidables);
+        // Refresh a few times as assets load.
+        setTimeout(this._refreshCollidables, 500);
+        setTimeout(this._refreshCollidables, 2000);
+        setTimeout(this._refreshCollidables, 5000);
+        // Capture initial safe position.
+        const p = this.el.object3D.position;
+        this.lastGood.copy(p);
+      },
+      remove: function(){
+        window.removeEventListener('keydown', this._onKeyDown);
+      },
+      _onKeyDown: function(e){
+        if(e.code === 'Space' && !e.repeat){
+          const tag = (document.activeElement && document.activeElement.tagName) || '';
+          if(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (document.activeElement && document.activeElement.isContentEditable)) return;
+          this.jumpQueued = true;
+          e.preventDefault();
+        }
+      },
+      _refreshCollidables: function(){
+        const list = [];
+        const scene = this.el.sceneEl;
+        if(!scene) return;
+        // Ground box
+        scene.querySelectorAll('a-box').forEach(function(box){
+          const mesh = box.getObject3D('mesh');
+          if(mesh) list.push(mesh);
+        });
+        // House GLB meshes
+        scene.querySelectorAll('[gltf-model]').forEach(function(ent){
+          const obj = ent.getObject3D('mesh');
+          if(obj) obj.traverse(function(n){ if(n.isMesh) list.push(n); });
+        });
+        // Any explicit collidable
+        scene.querySelectorAll('.collidable').forEach(function(ent){
+          const obj = ent.getObject3D('mesh');
+          if(obj) obj.traverse(function(n){ if(n.isMesh) list.push(n); });
+        });
+        this.collidables = list;
+      },
+      _groundHeightAt: function(x, y, z){
+        // Raycast down from above the point to find supporting surface.
+        const origin = this.tmp.set(x, y + 2.0, z);
+        this.raycaster.set(origin, this.down);
+        this.raycaster.far = 10;
+        const hits = this.raycaster.intersectObjects(this.collidables, false);
+        if(!hits.length) return null;
+        // Take highest hit below origin
+        let best = null;
+        for(let i=0; i<hits.length; i++){
+          const h = hits[i].point.y;
+          if(h <= y + 2.01 && (best === null || h > best)) best = h;
+        }
+        return best;
+      },
+      _blockedHorizontal: function(from, to){
+        // Check horizontal movement against walls. Cast a few rays at body heights.
+        if(!this.collidables.length) return false;
+        const dir = this.tmp2.copy(to).sub(from);
+        dir.y = 0;
+        const dist = dir.length();
+        if(dist < 0.0001) return false;
+        dir.multiplyScalar(1 / dist);
+        const heights = [0.2, 0.9, 1.4]; // relative to feet
+        const feetY = from.y - this.data.eyeHeight;
+        for(let i=0; i<heights.length; i++){
+          const origin = this.tmp3.set(from.x, feetY + heights[i], from.z);
+          this.raycaster.set(origin, dir);
+          this.raycaster.far = dist + this.data.radius;
+          const hits = this.raycaster.intersectObjects(this.collidables, false);
+          if(hits.length){
+            const hit = hits[0];
+            // Ignore floor/ceiling-like surfaces (mostly horizontal normals)
+            if(hit.face){
+              const n = this.tmp.copy(hit.face.normal);
+              // transform normal to world
+              n.transformDirection(hit.object.matrixWorld);
+              if(Math.abs(n.y) < 0.5) return true;
+            } else {
+              // no face info, be conservative
+              if(hit.distance < dist + this.data.radius) return true;
+            }
+          }
+        }
+        return false;
+      },
+      tick: function(time, dt){
+        if(!dt) return;
+        const dts = Math.min(dt, 100) / 1000; // clamp
+        const obj = this.el.object3D;
+        const pos = obj.position;
+
+        // Refresh collidables lazily if none yet (model may have loaded)
+        if(this.collidables.length === 0) this._refreshCollidables();
+
+        // Gamepad jump (A button = 0 on standard mapping)
+        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        for(let i=0; i<pads.length; i++){
+          const p = pads[i];
+          if(p && p.connected && p.buttons && p.buttons[0] && p.buttons[0].pressed){
+            if(this.onGround) this.jumpQueued = true;
+          }
+        }
+
+        // Horizontal collision: if movement this frame hit a wall, revert XZ.
+        if(this.lastGood){
+          const moved = this.tmp2.set(pos.x, this.lastGood.y, pos.z);
+          const from = this.tmp3.copy(this.lastGood);
+          if(this._blockedHorizontal(from, moved)){
+            pos.x = this.lastGood.x;
+            pos.z = this.lastGood.z;
+          }
+        }
+
+        // Gravity / jump
+        if(this.jumpQueued && this.onGround){
+          this.velY = this.data.jumpSpeed;
+          this.onGround = false;
+          this.jumpQueued = false;
+        } else {
+          this.jumpQueued = false;
+        }
+
+        this.velY -= this.data.gravity * dts;
+        pos.y += this.velY * dts;
+
+        // Ground snap
+        const ground = this._groundHeightAt(pos.x, pos.y, pos.z);
+        if(ground !== null){
+          const targetY = ground + this.data.eyeHeight;
+          // Step-up: if close above current support, snap up (stairs)
+          if(pos.y <= targetY + 0.05){
+            if(targetY - (pos.y) <= this.data.stepHeight || this.velY <= 0){
+              pos.y = targetY;
+              this.velY = 0;
+              this.onGround = true;
+            } else {
+              this.onGround = false;
+            }
+          } else {
+            this.onGround = false;
+          }
+        } else {
+          // No ground found; keep falling but clamp to avoid infinite fall
+          this.onGround = false;
+          if(pos.y < -20){
+            pos.y = this.data.eyeHeight + 0.5;
+            this.velY = 0;
+            pos.x = 0; pos.z = 0;
+          }
+        }
+
+        this.lastGood.copy(pos);
+      }
+    });
+  }
+  registerSimplePhysics();
+  function attachPhysics(){
+    const playerEl = document.getElementById('player');
+    if(playerEl && !playerEl.getAttribute('simple-physics')){
+      playerEl.setAttribute('simple-physics', '');
+    }
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attachPhysics);
+  else attachPhysics();
 })();
 </script>
 
