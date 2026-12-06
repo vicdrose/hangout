@@ -376,7 +376,7 @@
   <!-- Pool water: covers the exposed grass in the small pool -->
   <a-entity id="pool-water-surface"
             pool-water="color: #2ec8df; opacity: 0.72; speed: 1.0"
-            position="30.31 0.58 -53" rotation="-90 0 0" scale="5 5 1"></a-entity>
+            position="33.46 0.58 -52.58" rotation="-90 0 0" scale="17.91 10.13 1"></a-entity>
 
   <a-entity position="-13 2.5 -50">
     <a-entity
@@ -551,9 +551,6 @@
   <div class="room" id="hud-room"></div>
   <div class="status" id="hud-status">connecting…</div>
 </div>
-
-<!-- Temporary coord helper (remove after pool placement) -->
-<div id="coord-debug" style="position:fixed;right:14px;bottom:14px;z-index:500;background:rgba(0,0,0,0.72);color:#7fffd4;font:12px/1.6 monospace;padding:8px 10px;border-radius:8px;pointer-events:none;white-space:pre;min-width:220px">coords loading…</div>
 
 <!-- Media controls: mic + video (video also toggles with Tab) -->
 <div id="media-controls" aria-label="Media controls">
@@ -1861,33 +1858,6 @@
   } else {
     boot();
   }
-})();
-</script>
-
-<script>
-(function(){
-  // Temporary on-screen coordinates to help place the pool water.
-  const el = document.getElementById('coord-debug');
-  function fmt(n){ return (Math.round(n * 100) / 100).toFixed(2); }
-  function tick(){
-    const rig = document.getElementById('rig');
-    const player = document.getElementById('player');
-    const water = document.getElementById('pool-water-surface');
-    const obj = (player && player.object3D) || (rig && rig.object3D);
-    if(el && obj){
-      const p = new THREE.Vector3();
-      obj.getWorldPosition(p);
-      const rot = obj.rotation ? obj.rotation : {y:0};
-      const yaw = ((rot.y * 180 / Math.PI) % 360).toFixed(1);
-      const wp = water && water.object3D ? water.object3D.getWorldPosition(new THREE.Vector3()) : null;
-      el.textContent =
-        'player x: ' + fmt(p.x) + '  y: ' + fmt(p.y) + '  z: ' + fmt(p.z) + '\n' +
-        'yaw: ' + yaw + '°\n' +
-        (wp ? ('water  x: ' + fmt(wp.x) + '  y: ' + fmt(wp.y) + '  z: ' + fmt(wp.z)) : 'water: (not found)');
-    }
-    requestAnimationFrame(tick);
-  }
-  if(el) requestAnimationFrame(tick);
 })();
 </script>
 
