@@ -61,26 +61,34 @@
     }
     .hud .room { opacity: 0.85; font-size: 12px; }
     .hud .status { font-size: 12px; opacity: 0.85; }
-    #camera-toggle {
+    #media-controls {
       position: fixed;
       top: 14px;
       right: 14px;
       z-index: 300;
-      display: none;
+      display: flex;
+      gap: 8px;
+    }
+    .media-btn {
       padding: 10px 14px;
       border: 1px solid rgba(255,255,255,0.35);
       border-radius: 10px;
       background: rgba(18, 12, 34, 0.72);
       color: #f0e9ff;
       font: 600 13px/1 Arial, sans-serif;
+      cursor: pointer;
       touch-action: manipulation;
       user-select: none;
       -webkit-tap-highlight-color: transparent;
+      white-space: nowrap;
     }
-    #camera-toggle.visible { display: block; }
-    #camera-toggle.on {
+    .media-btn:hover { background: rgba(40, 28, 72, 0.88); }
+    .media-btn.on {
       background: rgba(109, 76, 255, 0.85);
       border-color: rgba(255,255,255,0.65);
+    }
+    .media-btn.off {
+      background: rgba(18, 12, 34, 0.72);
     }
     .actions {
       position: fixed;
@@ -465,8 +473,11 @@
   <div class="status" id="hud-status">connecting…</div>
 </div>
 
-<!-- Camera feed toggle: Tab on desktop, button on touch devices -->
-<button id="camera-toggle" type="button" aria-label="Show camera feed">📷 Show Camera</button>
+<!-- Media controls: mic + video (video also toggles with Tab) -->
+<div id="media-controls" aria-label="Media controls">
+  <button id="mic-toggle" class="media-btn off" type="button" aria-label="Enable microphone" aria-pressed="false">🎙️ Mic Off</button>
+  <button id="camera-toggle" class="media-btn off" type="button" aria-label="Enable video" aria-pressed="false">📷 Video Off</button>
+</div>
 
 <!-- In-world cinema: the YouTube iframe is projected onto the 3D screen -->
 <div id="cinema-3d" aria-hidden="true">
@@ -914,7 +925,7 @@
     document.addEventListener('pointerdown', (e) => {
       if(e.pointerType !== 'touch' || lookId !== null) return;
       if(joy.contains(e.target)) return;
-      if(e.target && e.target.closest && e.target.closest('#camera-toggle')) return;
+      if(e.target && e.target.closest && e.target.closest('#media-controls')) return;
       if(e.target && e.target.closest && e.target.closest('#cinema-ui')) return;
       lookId = e.pointerId;
       lookStartX = lookLastX = e.clientX;
@@ -1774,6 +1785,50 @@
 <script>
 (function(){
   'use strict';
+  let micOn = true;
+  const btn = document.getElementById('mic-toggle');
+
+  function render(){
+    if(!btn) return;
+    btn.classList.toggle('on', micOn);
+    btn.classList.toggle('off', !micOn);
+    btn.textContent = micOn ? '🎙️ Mic On' : '🎙️ Mic Off';
+    btn.setAttribute('aria-label', micOn ? 'Disable microphone' : 'Enable microphone');
+    btn.setAttribute('aria-pressed', micOn ? 'true' : 'false');
+    btn.title = micOn ? 'Disable microphone' : 'Enable microphone';
+  }
+
+  function applyMic(enabled){
+    micOn = !!enabled;
+    render();
+    try {
+      if(window.NAF && NAF.connection && NAF.connection.adapter &&
+          typeof NAF.connection.adapter.enableMicrophone === 'function'){
+        NAF.connection.adapter.enableMicrophone(micOn);
+      }
+    } catch(e){ console.warn('Mic toggle failed:', e); }
+  }
+
+  function toggle(){
+    applyMic(!micOn);
+  }
+
+  if(btn){
+    btn.addEventListener('click', function(e){ e.preventDefault(); toggle(); });
+  }
+  render();
+
+  // Re-apply after NAF connects (adapter becomes ready).
+  document.body.addEventListener('connected', function(){ applyMic(micOn); });
+  window.__ORA = window.__ORA || {};
+  window.__ORA.toggleMic = toggle;
+  window.__ORA.setMic = applyMic;
+})();
+</script>
+
+<script>
+(function(){
+  'use strict';
 
   if(!window.AFRAME || !window.THREE) return;
 
@@ -2202,10 +2257,14 @@
   function updateCameraButton(note){
     const btn = document.getElementById('camera-toggle');
     if(!btn) return;
-    btn.classList.toggle('on', camOn);
+    const on = !!camOn;
+    btn.classList.toggle('on', on);
+    btn.classList.toggle('off', !on && !starting);
     btn.textContent = starting ? '📷 Starting…' :
-      (note ? '📷 ' + note : (camOn ? '📷 Hide Camera' : '📷 Show Camera'));
-    btn.setAttribute('aria-label', camOn ? 'Hide camera feed' : 'Show camera feed');
+      (note ? '📷 ' + note : (on ? '📷 Video On' : '📷 Video Off'));
+    btn.setAttribute('aria-label', on ? 'Disable video' : 'Enable video');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = on ? 'Disable video (Tab)' : 'Enable video (Tab)';
   }
 
   function startCamera(){
@@ -2293,14 +2352,12 @@
   // ---------- controls ----------
   const btn = document.getElementById('camera-toggle');
   if(btn){
-    if(window.matchMedia('(hover: none) and (pointer: coarse)').matches){
-      btn.classList.add('visible');
-    }
     btn.addEventListener('click', function(e){
       e.preventDefault();
       toggleCamera();
     });
   }
+  updateCameraButton();
 
   document.addEventListener('keydown', function(e){
     if(e.key !== 'Tab' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
