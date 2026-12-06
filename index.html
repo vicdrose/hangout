@@ -141,8 +141,26 @@
       right: 14px;
       z-index: 300;
       display: flex;
+      flex-direction: column;
+      align-items: flex-end;
       gap: 8px;
     }
+    .media-buttons {
+      display: flex;
+      gap: 8px;
+    }
+    #camera-preview {
+      display: none;
+      width: 180px;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(0,0,0,0.45);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+      transform: scaleX(-1);
+    }
+    #camera-preview.on { display: block; }
     .media-btn {
       padding: 10px 14px;
       border: 1px solid rgba(255,255,255,0.35);
@@ -558,8 +576,11 @@
 
 <!-- Media controls: mic + video (video also toggles with Tab) -->
 <div id="media-controls" aria-label="Media controls">
-  <button id="mic-toggle" class="media-btn off" type="button" aria-label="Enable microphone" aria-pressed="false">🎙️ Mic Off</button>
-  <button id="camera-toggle" class="media-btn off" type="button" aria-label="Enable video" aria-pressed="false">📷 Video Off</button>
+  <div class="media-buttons">
+    <button id="mic-toggle" class="media-btn off" type="button" aria-label="Enable microphone" aria-pressed="false">🎙️ Mic Off</button>
+    <button id="camera-toggle" class="media-btn off" type="button" aria-label="Enable video" aria-pressed="false">📷 Video Off</button>
+  </div>
+  <video id="camera-preview" autoplay muted playsinline></video>
 </div>
 
 <!-- In-world cinema: the YouTube iframe is projected onto the 3D screen -->
@@ -2350,6 +2371,23 @@
     btn.title = on ? 'Disable video (Tab)' : 'Enable video (Tab)';
   }
 
+  function updateCameraPreview(){
+    const preview = document.getElementById('camera-preview');
+    if(!preview) return;
+    if(camOn && localStream){
+      if(preview.srcObject !== localStream) preview.srcObject = localStream;
+      preview.classList.add('on');
+      const p = preview.play();
+      if(p && p.catch) p.catch(function(){});
+    } else {
+      preview.classList.remove('on');
+      if(preview.srcObject){
+        preview.pause();
+        preview.srcObject = null;
+      }
+    }
+  }
+
   function startCamera(){
     if(camOn) return Promise.resolve(camOn);
     if(starting) return Promise.resolve(false);
@@ -2390,6 +2428,7 @@
       camOn = true;
       starting = false;
       updateCameraButton();
+      updateCameraPreview();
       broadcastCamera();
       refreshCallsWithStream();
       scheduleAddLocalStream();
@@ -2403,6 +2442,7 @@
       }
       console.warn('Could not start camera:', err && (err.message || err));
       updateCameraButton('Camera blocked');
+      updateCameraPreview();
       return false;
     });
   }
@@ -2422,6 +2462,7 @@
     }
     camOn = false;
     updateCameraButton();
+    updateCameraPreview();
     broadcastCamera();
     return false;
   }
