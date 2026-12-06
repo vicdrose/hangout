@@ -12,6 +12,9 @@
   <!-- Socket.IO -->
   <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
 
+  <!-- EasyRTC for the optional camera feed (separate from the main NAF audio room) -->
+  <script src="https://cf9dc236-8b31-41d7-a0f0-3a87c89c70ea.pub.instances.scw.cloud/easyrtc/easyrtc.js"></script>
+
   <!-- Networked-Aframe -->
   <script src="https://unpkg.com/networked-aframe@^0.14.0/dist/networked-aframe.min.js"></script>
 
@@ -58,6 +61,27 @@
     }
     .hud .room { opacity: 0.85; font-size: 12px; }
     .hud .status { font-size: 12px; opacity: 0.85; }
+    #camera-toggle {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 300;
+      display: none;
+      padding: 10px 14px;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 10px;
+      background: rgba(18, 12, 34, 0.72);
+      color: #f0e9ff;
+      font: 600 13px/1 Arial, sans-serif;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #camera-toggle.visible { display: block; }
+    #camera-toggle.on {
+      background: rgba(109, 76, 255, 0.85);
+      border-color: rgba(255,255,255,0.65);
+    }
     .actions {
       position: fixed;
       bottom: 22px;
@@ -188,6 +212,10 @@
       background: #6d4cff;
       box-shadow: 0 0 0 2px rgba(201,170,255,0.55);
       animation: cinemaPulse 1.4s ease-in-out infinite;
+    }
+    #cinema-loop.on {
+      background: rgba(109, 76, 255, 0.55);
+      box-shadow: inset 0 0 0 1px rgba(201,170,255,0.6);
     }
     @keyframes cinemaPulse {
       0%, 100% { box-shadow: 0 0 0 2px rgba(201,170,255,0.35); }
@@ -396,7 +424,7 @@
     <template id="avatar-template">
       <a-entity class="avatar">
         <a-sphere class="head" scale="0.45 0.5 0.4"></a-sphere>
-        <a-entity networked-audio-source position="0 0.05 0">
+        <a-entity class="avatar-face" networked-audio-source position="0 0.05 0">
           <a-sphere color="#efefef" position="0.16 0.1 -0.35" scale="0.12 0.12 0.12">
             <a-sphere color="#000" position="0 0 -1" scale="0.2 0.2 0.2"></a-sphere>
           </a-sphere>
@@ -404,6 +432,7 @@
             <a-sphere color="#000" position="0 0 -1" scale="0.2 0.2 0.2"></a-sphere>
           </a-sphere>
         </a-entity>
+        <a-entity class="avatar-video-feed" avatar-video-feed></a-entity>
       </a-entity>
     </template>
   </a-assets>
@@ -436,6 +465,9 @@
   <div class="status" id="hud-status">connecting…</div>
 </div>
 
+<!-- Camera feed toggle: Tab on desktop, button on touch devices -->
+<button id="camera-toggle" type="button" aria-label="Show camera feed">📷 Show Camera</button>
+
 <!-- In-world cinema: the YouTube iframe is projected onto the 3D screen -->
 <div id="cinema-3d" aria-hidden="true">
   <div id="cinema-proj">
@@ -450,6 +482,7 @@
     <span class="cinema-sync" id="cinema-sync">synced</span>
     <span class="spacer"></span>
     <button class="cinema-btn" id="cinema-play" title="Play / pause">▶</button>
+    <button class="cinema-btn" id="cinema-loop" title="Loop: off" aria-pressed="false">🔁</button>
     <button class="cinema-btn" id="cinema-mute" title="Mute / unmute">🔊</button>
     <button class="cinema-close" id="cinema-close" aria-label="Hide cinema controls">✕</button>
   </div>
@@ -881,6 +914,7 @@
     document.addEventListener('pointerdown', (e) => {
       if(e.pointerType !== 'touch' || lookId !== null) return;
       if(joy.contains(e.target)) return;
+      if(e.target && e.target.closest && e.target.closest('#camera-toggle')) return;
       if(e.target && e.target.closest && e.target.closest('#cinema-ui')) return;
       lookId = e.pointerId;
       lookStartX = lookLastX = e.clientX;
@@ -965,7 +999,7 @@
     const AUDIO_NEAR = 3;                // full volume within 3 m of the screen
     const AUDIO_FAR = 13;                // silent at 13 m and beyond
 
-    let shared = { videoId: DEFAULT_VIDEO, playing: false, time: 0, anchor: performance.now(), by: null };
+    let shared = { videoId: DEFAULT_VIDEO, playing: false, time: 0, anchor: performance.now(), by: null, loop: false };
     let controlsOpen = false;
     let ytPlayer = null;
     let ytPlayerReady = false;
@@ -992,6 +1026,7 @@
     const ui = document.getElementById('cinema-ui');
     const syncChip = document.getElementById('cinema-sync');
     const playBtn = document.getElementById('cinema-play');
+    const loopBtn = document.getElementById('cinema-loop');
     const muteBtn = document.getElementById('cinema-mute');
     const urlInput = document.getElementById('cinema-url');
     const screenEl = document.getElementById('cinema-screen');
@@ -1037,6 +1072,34 @@
 
     function setChip(text){
       if(syncChip) syncChip.textContent = text;
+    }
+
+    function renderLoop(){
+      if(!loopBtn) return;
+      const on = !!shared.loop;
+      loopBtn.classList.toggle('on', on);
+      loopBtn.title = on ? 'Loop: on' : 'Loop: off';
+      loopBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+
+    function toggleLoop(){
+      shared.loop = !shared.loop;
+      renderLoop();
+      if(shared.loop && ytPlayerReady && ytPlayer){
+        try {
+          const S = window.YT.PlayerState;
+          if(ytPlayer.getPlayerState() === S.ENDED) {
+            // Restart immediately when loop is enabled on a finished video.
+            ytApplying = true;
+            try { ytPlayer.seekTo(0, true); ytPlayer.playVideo(); } catch(e){}
+            clearTimeout(ytSuppressTimer);
+            ytSuppressTimer = setTimeout(function(){ ytApplying = false; checkPlayback(); }, 900);
+            commitLocal(true, 0);
+            return;
+          }
+        } catch(e){ /* fine */ }
+      }
+      broadcastState();
     }
 
     // ---- YouTube IFrame API (loaded once, on startup) ----
@@ -1166,8 +1229,22 @@
         checkPlayback();
         return;
       }
-      if(event.data === S.PLAYING || event.data === S.PAUSED || event.data === S.ENDED){
-        const t = (event.data === S.ENDED) ? 0 : (ytPlayer.getCurrentTime() || 0);
+      if(event.data === S.ENDED){
+        if(shared.loop){
+          // Loop the current video for everyone.
+          ytApplying = true;
+          try { ytPlayer.seekTo(0, true); ytPlayer.playVideo(); } catch(e){}
+          clearTimeout(ytSuppressTimer);
+          ytSuppressTimer = setTimeout(function(){ ytApplying = false; checkPlayback(); }, 900);
+          commitLocal(true, 0);
+        } else {
+          commitLocal(false, 0);
+        }
+        checkPlayback();
+        return;
+      }
+      if(event.data === S.PLAYING || event.data === S.PAUSED){
+        const t = (ytPlayer.getCurrentTime() || 0);
         commitLocal(event.data === S.PLAYING, t);
       }
       checkPlayback();
@@ -1208,6 +1285,7 @@
           videoId: shared.videoId,
           playing: shared.playing,
           time: t,
+          loop: !!shared.loop,
           by: shared.by,
           sender: NAF.clientId,
           ts: Date.now()
@@ -1245,9 +1323,11 @@
       shared.videoId = msg.videoId;
       shared.playing = !!msg.playing;
       shared.time = Math.max(0, Number(msg.time) || 0);
+      shared.loop = !!msg.loop;
       shared.anchor = performance.now();
       shared.by = msg.by || null;
       setChip('synced');
+      renderLoop();
 
       if(ytPlayerReady) applySharedToPlayer();
       else withYT(createPlayer);
@@ -1548,7 +1628,9 @@
     if(closeBtn) closeBtn.addEventListener('click', closeCinema);
     if(loadBtn) loadBtn.addEventListener('click', loadFromInput);
     if(playBtn) playBtn.addEventListener('click', toggleLocalPlayback);
+    if(loopBtn) loopBtn.addEventListener('click', toggleLoop);
     if(muteBtn) muteBtn.addEventListener('click', toggleMute);
+    renderLoop();
     if(urlInput){
       urlInput.addEventListener('keydown', function(e){
         e.stopPropagation();
@@ -1686,6 +1768,623 @@
   } else {
     boot();
   }
+})();
+</script>
+
+<script>
+(function(){
+  'use strict';
+
+  if(!window.AFRAME || !window.THREE) return;
+
+  // ---------- avatar video plane ----------
+  const FEED_COMPONENT = 'avatar-video-feed';
+  if(!AFRAME.components[FEED_COMPONENT]){
+    AFRAME.registerComponent(FEED_COMPONENT, {
+      init: function(){
+        this.stream = null;
+        this.active = false;
+        this.video = document.createElement('video');
+        this.video.autoplay = true;
+        this.video.muted = true;
+        this.video.playsInline = true;
+        this.video.setAttribute('playsinline', '');
+        this.texture = new THREE.VideoTexture(this.video);
+        this.texture.colorSpace = THREE.SRGBColorSpace;
+
+        const root = this.el.parentElement || this.el;
+        this.head = root.querySelector('.head');
+        this.face = root.querySelector('.avatar-face');
+
+        this.plane = document.createElement('a-plane');
+        this.plane.setAttribute('class', 'avatar-video-plane');
+        this.plane.setAttribute('visible', 'false');
+        this.plane.setAttribute('width', '0.86');
+        this.plane.setAttribute('height', '0.64');
+        this.plane.setAttribute('position', '0 0.05 -0.46');
+        this.plane.setAttribute('material', 'shader: flat; side: double; transparent: true');
+        this.el.appendChild(this.plane);
+
+        this._apply = this._apply.bind(this);
+        this.plane.addEventListener('loaded', this._apply);
+      },
+
+      setStream: function(stream){
+        this.stream = stream || null;
+        if(this.plane.hasLoaded) this._apply();
+      },
+
+      _apply: function(){
+        const on = !!this.stream;
+        if(on){
+          if(this.video.srcObject !== this.stream){
+            this.video.srcObject = this.stream;
+            const p = this.video.play();
+            if(p && p.catch) p.catch(function(){ /* autoplay may need a gesture */ });
+          }
+          const mesh = this.plane.getObject3D('mesh');
+          if(mesh){
+            mesh.material.map = this.texture;
+            mesh.material.needsUpdate = true;
+          }
+          this.plane.setAttribute('visible', 'true');
+          if(this.head) this.head.setAttribute('visible', 'false');
+          if(this.face) this.face.setAttribute('visible', 'false');
+        } else {
+          this.plane.setAttribute('visible', 'false');
+          const mesh = this.plane.getObject3D('mesh');
+          if(mesh){
+            mesh.material.map = null;
+            mesh.material.needsUpdate = true;
+          }
+          if(this.video.srcObject){
+            this.video.pause();
+            this.video.srcObject = null;
+            this.video.load();
+          }
+          if(this.head) this.head.setAttribute('visible', 'true');
+          if(this.face) this.face.setAttribute('visible', 'true');
+        }
+        this.active = on;
+      },
+
+      remove: function(){
+        this.setStream(null);
+      }
+    });
+  }
+
+  // ---------- config ----------
+  const params = new URLSearchParams(location.search);
+  const VIDEO_SERVER = params.get('videoServer') ||
+    'https://cf9dc236-8b31-41d7-a0f0-3a87c89c70ea.pub.instances.scw.cloud';
+  const VIDEO_STREAM = 'avatar-video';
+  const CAMERA_TYPE = 'avatar-camera';
+
+  function safeRoom(name){
+    return String(name || 'basic-audio').replace(/[^A-Za-z0-9_-]/g, '_');
+  }
+
+  function mainRoomName(){
+    const scene = document.querySelector('a-scene');
+    if(scene && scene.components && scene.components['networked-scene']){
+      return scene.components['networked-scene'].data.room;
+    }
+    return params.get('room') || 'basic-audio';
+  }
+
+  function videoRoomName(){
+    const explicit = params.get('videoRoom');
+    if(explicit) return safeRoom(explicit);
+    return 'astrobeats-video-' + safeRoom(mainRoomName());
+  }
+
+  // ---------- state ----------
+  let easy = null;
+  let connected = false;
+  let connecting = false;
+  let joined = false;
+  let camOn = false;
+  let starting = false;
+  let localStream = null;
+  let myVideoId = '';
+  let announceTimer = null;
+  let retryTimer = null;
+  const videoById = new Map();  // videoId -> { nafId, on }
+  const videoByNaf = new Map(); // nafId -> videoId
+  const streams = new Map();    // videoId -> MediaStream
+  const callsInFlight = new Set();
+  const attachTries = new Map();
+
+  function parseData(data){
+    if(typeof data === 'string'){
+      try { return JSON.parse(data); } catch(e){ return null; }
+    }
+    return data && typeof data === 'object' ? data : null;
+  }
+
+  function findAvatar(nafId){
+    if(!nafId) return null;
+    const els = document.querySelectorAll('[networked]');
+    for(let i = 0; i < els.length; i++){
+      const el = els[i];
+      if(el.id === 'player') continue;
+      const c = el.components && el.components.networked;
+      if(c && c.data && c.data.owner === nafId) return el;
+    }
+    return null;
+  }
+
+  function findFeed(nafId){
+    const avatar = findAvatar(nafId);
+    return avatar ? avatar.querySelector('.avatar-video-feed') : null;
+  }
+
+  function applyVideo(videoId){
+    const info = videoById.get(videoId);
+    const stream = streams.get(videoId);
+    if(!info || !info.on || !stream) return;
+    if(window.NAF && info.nafId === NAF.clientId) return;
+
+    const feed = findFeed(info.nafId);
+    const comp = feed && feed.components && feed.components[FEED_COMPONENT];
+    if(comp){
+      comp.setStream(stream);
+      attachTries.delete(videoId);
+      return;
+    }
+
+    const tries = (attachTries.get(videoId) || 0) + 1;
+    if(tries <= 25){
+      attachTries.set(videoId, tries);
+      setTimeout(function(){ applyVideo(videoId); }, 300);
+    }
+  }
+
+  function clearVideo(videoId){
+    const info = videoById.get(videoId);
+    if(info){
+      info.on = false;
+      const feed = findFeed(info.nafId);
+      const comp = feed && feed.components && feed.components[FEED_COMPONENT];
+      if(comp) comp.setStream(null);
+    }
+    streams.delete(videoId);
+    attachTries.delete(videoId);
+  }
+
+  // ---------- NAF camera identity / state ----------
+  function cameraPayload(){
+    return JSON.stringify({ videoId: myVideoId, on: camOn });
+  }
+
+  function broadcastCamera(){
+    if(!myVideoId || !window.NAF || !NAF.clientId) return;
+    try { NAF.connection.broadcastData(CAMERA_TYPE, cameraPayload()); } catch(e){ /* fine */ }
+  }
+
+  function sendCameraTo(clientId){
+    if(!myVideoId || !clientId || !window.NAF || !NAF.clientId) return;
+    try { NAF.connection.sendData(clientId, CAMERA_TYPE, cameraPayload()); } catch(e){ /* fine */ }
+  }
+
+  function announceCamera(){
+    clearTimeout(announceTimer);
+    broadcastCamera();
+    setTimeout(broadcastCamera, 1200);
+    setTimeout(broadcastCamera, 3600);
+  }
+
+  function onCameraMessage(nafId, data){
+    const msg = parseData(data);
+    if(!msg || !msg.videoId) return;
+    if(window.NAF && nafId === NAF.clientId) return;
+
+    const old = videoByNaf.get(nafId);
+    if(old && old !== msg.videoId) videoById.delete(old);
+    videoByNaf.set(nafId, msg.videoId);
+    videoById.set(msg.videoId, { nafId: nafId, on: !!msg.on });
+
+    if(msg.on) applyVideo(msg.videoId);
+    else clearVideo(msg.videoId);
+  }
+
+  (function waitForCameraNAF(){
+    if(window.NAF && NAF.connection && NAF.connection.subscribeToDataChannel){
+      NAF.connection.subscribeToDataChannel(CAMERA_TYPE, function(clientId, type, data){
+        onCameraMessage(clientId, data);
+      });
+      document.body.addEventListener('clientConnected', function(e){
+        setTimeout(function(){ sendCameraTo(e.detail.clientId); }, 400);
+        setTimeout(function(){ sendCameraTo(e.detail.clientId); }, 1800);
+      });
+      document.body.addEventListener('connected', announceCamera);
+      if(NAF.clientId) announceCamera();
+    } else {
+      setTimeout(waitForCameraNAF, 200);
+    }
+  })();
+
+  // ---------- EasyRTC video connection ----------
+  // NAF's webrtc adapter captures window.easyrtc for the audio room. Load a
+  // second, isolated EasyRTC instance for camera video so the two servers do
+  // not fight over one socket.
+  const EASYRTC_SRC = (function(){
+    const tag = document.querySelector('script[src*="easyrtc/easyrtc.js"]');
+    return tag ? tag.src : 'https://cf9dc236-8b31-41d7-a0f0-3a87c89c70ea.pub.instances.scw.cloud/easyrtc/easyrtc.js';
+  })();
+  let cameraEasyrtc = null;
+  let cameraReadyResolve = null;
+  const cameraReady = new Promise(function(resolve){ cameraReadyResolve = resolve; });
+
+  function loadCameraEasyRTC(){
+    if(cameraEasyrtc || !document.createElement) return cameraReady;
+    const original = window.easyrtc;
+    const script = document.createElement('script');
+    const join = EASYRTC_SRC.indexOf('?') >= 0 ? '&' : '?';
+    script.src = EASYRTC_SRC + join + 'cameraInstance=1';
+    script.onload = function(){
+      cameraEasyrtc = window.easyrtc || null;
+      // Put NAF's instance back so its adapter keeps the audio connection.
+      window.easyrtc = original;
+      if(cameraReadyResolve) cameraReadyResolve(cameraEasyrtc);
+    };
+    script.onerror = function(){
+      console.warn('Camera EasyRTC client failed to load');
+      if(cameraReadyResolve) cameraReadyResolve(null);
+    };
+    document.head.appendChild(script);
+    return cameraReady;
+  }
+
+  function ensureEasy(){
+    if(easy) return easy;
+    if(!cameraEasyrtc) return null;
+    easy = cameraEasyrtc;
+    // The demo server is same-origin only for polling, so connect over a raw
+    // WebSocket (CORS does not apply to WebSocket frames).
+    easy.setSocketUrl(VIDEO_SERVER, { transports: ['websocket'], forceNew: true, reconnection: false });
+    easy.enableAudio(false);
+    easy.enableVideo(false);
+    easy.setAutoInitUserMedia(false);
+    easy.enableDataChannels(false);
+    easy.setAcceptChecker(function(id, accept){
+      accept(true, camOn ? [VIDEO_STREAM] : []);
+    });
+    easy.setStreamAcceptor(onRemoteStream);
+    easy.setOnStreamClosed(onRemoteStreamClosed);
+    easy.setRoomOccupantListener(onRoomOccupants);
+    return easy;
+  }
+
+  function onRemoteStream(videoId, stream, streamName){
+    if(!videoId || !stream) return;
+    // This EasyRTC instance is camera-only. Streams added after a call has
+    // already started are reported as "default", so accept any stream name.
+    streams.set(videoId, stream);
+    applyVideo(videoId);
+  }
+
+  function onRemoteStreamClosed(videoId, stream, streamName){
+    if(!videoId) return;
+    clearVideo(videoId);
+  }
+
+  function ensureCall(videoId){
+    if(!easy || !connected || !videoId || videoId === myVideoId) return;
+    if(callsInFlight.has(videoId)) return;
+    let status = null;
+    try { status = easy.getConnectStatus(videoId); } catch(e){ /* not connected yet */ }
+    if(status === easy.IS_CONNECTED) return;
+    if(easy.hasAcceptancePending(videoId) || easy.hasPendingOffer(videoId)) return;
+
+    callsInFlight.add(videoId);
+    const names = camOn ? [VIDEO_STREAM] : [];
+    easy.call(videoId,
+      function(){
+        // The call is live now; make sure the camera stream is attached.
+        if(camOn){
+          try { easy.addStreamToCall(videoId, VIDEO_STREAM); } catch(e){ /* fine */ }
+        }
+      },
+      function(){
+        callsInFlight.delete(videoId);
+        setTimeout(function(){ ensureCall(videoId); }, 3000);
+      },
+      function(waiting){
+        if(waiting) callsInFlight.add(videoId);
+      },
+      names
+    );
+  }
+
+  function onRoomOccupants(roomName, occupants){
+    if(!easy || !connected) return;
+    const map = occupants || {};
+    Object.keys(map).forEach(function(videoId){
+      if(videoId !== myVideoId) ensureCall(videoId);
+    });
+    if(camOn) addLocalStreamToPeers();
+  }
+
+  let addStreamTimers = [];
+
+  function addLocalStreamToPeers(){
+    if(!easy || !camOn || !connected) return;
+    let occupants = {};
+    try { occupants = easy.getRoomOccupantsAsMap(videoRoomName()) || {}; } catch(e){}
+    Object.keys(occupants).forEach(function(videoId){
+      if(videoId === myVideoId) return;
+      try {
+        if(easy.getConnectStatus(videoId) === easy.IS_CONNECTED){
+          easy.addStreamToCall(videoId, VIDEO_STREAM);
+        } else {
+          ensureCall(videoId);
+        }
+      } catch(e){ /* peer not ready */ }
+    });
+  }
+
+  function scheduleAddLocalStream(){
+    addStreamTimers.forEach(function(t){ clearTimeout(t); });
+    addStreamTimers = [];
+    addLocalStreamToPeers();
+    [800, 2500, 6000, 12000].forEach(function(ms){
+      addStreamTimers.push(setTimeout(addLocalStreamToPeers, ms));
+    });
+  }
+
+  function clearAddLocalStreamTimers(){
+    addStreamTimers.forEach(function(t){ clearTimeout(t); });
+    addStreamTimers = [];
+  }
+
+  // EasyRTC's late addStreamToCall only renegotiates reliably for the caller.
+  // When a camera turns on, rebuild each existing call so the stream is part
+  // of the initial offer/answer and both directions can carry video.
+  function refreshCallsWithStream(){
+    if(!easy || !connected || !camOn) return;
+    let occupants = {};
+    try { occupants = easy.getRoomOccupantsAsMap(videoRoomName()) || {}; } catch(e){}
+    Object.keys(occupants).forEach(function(videoId){
+      if(videoId === myVideoId) return;
+      let status = null;
+      try { status = easy.getConnectStatus(videoId); } catch(e){ /* not connected */ }
+      if(status !== easy.IS_CONNECTED){
+        ensureCall(videoId);
+        return;
+      }
+      callsInFlight.delete(videoId);
+      try { easy.hangup(videoId); } catch(e){ /* fine */ }
+      setTimeout(function(){
+        if(!camOn || !connected) return;
+        ensureCall(videoId);
+      }, 400);
+    });
+  }
+
+  function connectVideo(){
+    const e = ensureEasy();
+    if(!e || connected || connecting) return;
+    connecting = true;
+    console.log('Camera EasyRTC connecting to', VIDEO_SERVER);
+
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(function(){
+      if(connected) return;
+      connecting = false;
+      try { e.disconnect(); } catch(err){ /* fine */ }
+      retryTimer = setTimeout(connectVideo, 1200);
+    }, 20000);
+
+    e.connect('default', function(videoId){
+      clearTimeout(retryTimer);
+      myVideoId = videoId;
+      connected = true;
+      connecting = false;
+      const room = videoRoomName();
+      e.joinRoom(room, null, function(){
+        joined = true;
+        announceCamera();
+        if(camOn) scheduleAddLocalStream();
+      }, function(code, text){
+        console.warn('Camera room join failed:', text || code);
+      });
+    }, function(code, text){
+      clearTimeout(retryTimer);
+      connecting = false;
+      console.warn('Camera server unavailable:', text || code);
+      retryTimer = setTimeout(connectVideo, 8000);
+    });
+  }
+
+  // ---------- local camera ----------
+  function updateCameraButton(note){
+    const btn = document.getElementById('camera-toggle');
+    if(!btn) return;
+    btn.classList.toggle('on', camOn);
+    btn.textContent = starting ? '📷 Starting…' :
+      (note ? '📷 ' + note : (camOn ? '📷 Hide Camera' : '📷 Show Camera'));
+    btn.setAttribute('aria-label', camOn ? 'Hide camera feed' : 'Show camera feed');
+  }
+
+  function startCamera(){
+    if(camOn) return Promise.resolve(camOn);
+    if(starting) return Promise.resolve(false);
+
+    if(!cameraEasyrtc){
+      starting = true;
+      updateCameraButton();
+      return cameraReady.then(function(inst){
+        starting = false;
+        if(!inst){
+          updateCameraButton('Camera unavailable');
+          return false;
+        }
+        return startCamera();
+      });
+    }
+
+    starting = true;
+    updateCameraButton();
+
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      starting = false;
+      updateCameraButton('Camera unavailable');
+      return Promise.resolve(false);
+    }
+
+    return navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user' },
+      audio: false
+    }).then(function(stream){
+      const e = ensureEasy();
+      if(!e){
+        stream.getTracks().forEach(function(t){ t.stop(); });
+        throw new Error('camera networking not loaded');
+      }
+      localStream = stream;
+      e.register3rdPartyLocalMediaStream(stream, VIDEO_STREAM);
+      camOn = true;
+      starting = false;
+      updateCameraButton();
+      broadcastCamera();
+      refreshCallsWithStream();
+      scheduleAddLocalStream();
+      return true;
+    }).catch(function(err){
+      starting = false;
+      camOn = false;
+      if(localStream){
+        localStream.getTracks().forEach(function(t){ t.stop(); });
+        localStream = null;
+      }
+      console.warn('Could not start camera:', err && (err.message || err));
+      updateCameraButton('Camera blocked');
+      return false;
+    });
+  }
+
+  function stopCamera(){
+    clearAddLocalStreamTimers();
+    if(starting){
+      starting = false;
+      updateCameraButton();
+    }
+    if(easy && localStream){
+      try { easy.closeLocalMediaStream(VIDEO_STREAM); } catch(e){ /* fine */ }
+    }
+    if(localStream){
+      localStream.getTracks().forEach(function(t){ t.stop(); });
+      localStream = null;
+    }
+    camOn = false;
+    updateCameraButton();
+    broadcastCamera();
+    return false;
+  }
+
+  function toggleCamera(){
+    if(starting) return;
+    if(camOn) stopCamera();
+    else startCamera();
+  }
+
+  // ---------- controls ----------
+  const btn = document.getElementById('camera-toggle');
+  if(btn){
+    if(window.matchMedia('(hover: none) and (pointer: coarse)').matches){
+      btn.classList.add('visible');
+    }
+    btn.addEventListener('click', function(e){
+      e.preventDefault();
+      toggleCamera();
+    });
+  }
+
+  document.addEventListener('keydown', function(e){
+    if(e.key !== 'Tab' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    const active = document.activeElement;
+    if(active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' ||
+      active.tagName === 'BUTTON' || active.isContentEditable)) return;
+    e.preventDefault();
+    toggleCamera();
+  });
+
+  window.addEventListener('beforeunload', function(){
+    if(camOn) stopCamera();
+  });
+
+  // ---------- boot ----------
+  function bootCameraNetworking(){
+    const scene = document.querySelector('a-scene');
+    let started = false;
+    function start(){
+      if(started) return;
+      started = true;
+      loadCameraEasyRTC().then(function(inst){
+        if(inst) connectVideo();
+        else console.warn('Camera networking unavailable');
+      });
+    }
+    if(!scene || scene.hasLoaded){
+      start();
+    } else {
+      const onLoaded = function(){
+        scene.removeEventListener('loaded', onLoaded);
+        start();
+      };
+      scene.addEventListener('loaded', onLoaded);
+      // Safety net: never wait forever on a stalled scene.
+      setTimeout(onLoaded, 12000);
+    }
+  }
+  bootCameraNetworking();
+
+  // Test / debug hook.
+  window.__ORA = window.__ORA || {};
+  window.__ORA.getCamera = function(){
+    const feeds = Array.prototype.map.call(
+      document.querySelectorAll('.avatar-video-feed'),
+      function(el){
+        const comp = el.components && el.components[FEED_COMPONENT];
+        const root = el.parentElement;
+        const net = root && root.components && root.components.networked;
+        return {
+          owner: net && net.data ? net.data.owner : null,
+          active: !!(comp && comp.active),
+          hasStream: !!(comp && comp.stream)
+        };
+      }
+    );
+    return {
+      supported: !!cameraEasyrtc,
+      connected: connected,
+      joined: joined,
+      connecting: connecting,
+      enabled: camOn,
+      starting: starting,
+      videoId: myVideoId || null,
+      room: videoRoomName(),
+      server: VIDEO_SERVER,
+      localStream: !!localStream,
+      streams: Array.from(streams.keys()),
+      peers: Array.from(videoById.entries()).map(function(entry){
+        return { videoId: entry[0], nafId: entry[1].nafId, on: entry[1].on };
+      }),
+      feeds: feeds,
+      debug: {
+        socket: !!(easy && easy.webSocket),
+        socketConnected: !!(easy && easy.webSocket && easy.webSocket.connected),
+        socketDisconnected: !!(easy && easy.webSocket && easy.webSocket.disconnected),
+        easyrtcConnected: !!(easy && easy.webSocketConnected),
+        myEasyrtcid: easy ? (easy.myEasyrtcid || null) : null
+      }
+    };
+  };
+  window.__ORA.toggleCamera = toggleCamera;
+  window.__ORA.startCamera = startCamera;
+  window.__ORA.stopCamera = stopCamera;
 })();
 </script>
 
