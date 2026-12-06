@@ -1903,7 +1903,7 @@
         jumpSpeed: { default: 7.5 },
         eyeHeight: { default: 1.6 },
         radius: { default: 0.35 },
-        stepHeight: { default: 0.45 }
+        stepHeight: { default: 0.5 }
       },
       init: function(){
         this.velY = 0;
@@ -1961,18 +1961,22 @@
         });
         this.collidables = list;
       },
-      _groundHeightAt: function(x, y, z){
+      _groundHeightAt: function(x, y, z, maxUp){
         // Raycast down from above the point to find supporting surface.
+        const feetY = y - this.data.eyeHeight;
         const origin = this.tmp.set(x, y + 2.0, z);
         this.raycaster.set(origin, this.down);
-        this.raycaster.far = 10;
+        this.raycaster.far = 12;
         const hits = this.raycaster.intersectObjects(this.collidables, false);
         if(!hits.length) return null;
-        // Take highest hit below origin
+        // Pick highest surface within reachable range (prevents snapping to upper floors overhead).
         let best = null;
+        const limitUp = (typeof maxUp === 'number') ? maxUp : this.data.stepHeight;
         for(let i=0; i<hits.length; i++){
           const h = hits[i].point.y;
-          if(h <= y + 2.01 && (best === null || h > best)) best = h;
+          if(h > feetY + limitUp) continue;
+          if(h < feetY - 6) continue;
+          if(best === null || h > best) best = h;
         }
         return best;
       },
@@ -2048,12 +2052,13 @@
         pos.y += this.velY * dts;
 
         // Ground snap
-        const ground = this._groundHeightAt(pos.x, pos.y, pos.z);
+        const maxUp = this.onGround ? this.data.stepHeight : 0.15;
+        const ground = this._groundHeightAt(pos.x, pos.y, pos.z, maxUp);
         if(ground !== null){
           const targetY = ground + this.data.eyeHeight;
-          // Step-up: if close above current support, snap up (stairs)
+          // Step-up / landing: only snap when at or below target (or small step)
           if(pos.y <= targetY + 0.05){
-            if(targetY - (pos.y) <= this.data.stepHeight || this.velY <= 0){
+            if(this.velY <= 0 || (this.onGround && targetY - pos.y <= this.data.stepHeight + 0.05)){
               pos.y = targetY;
               this.velY = 0;
               this.onGround = true;
