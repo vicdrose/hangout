@@ -1894,7 +1894,7 @@
     AFRAME.registerComponent('gamepad-controls', {
       schema: {
         moveSpeed: { default: 3.5 },
-        lookSpeed: { default: 1.8 },
+        lookSpeed: { default: 3.6 },
         deadzone: { default: 0.2 }
       },
       tick: function(time, dt){
@@ -1923,7 +1923,10 @@
         const lx = ax(0);
         const ly = ax(1);
         if(lx !== 0 || ly !== 0){
-          const speed = this.data.moveSpeed * (dt / 1000);
+          // Right trigger (RT, button 7 on standard mapping) triples speed.
+          const rt = (gp.buttons && gp.buttons[7]) ? (gp.buttons[7].value || (gp.buttons[7].pressed ? 1 : 0)) : 0;
+          const boost = rt > 0.15 ? 3 : 1;
+          const speed = this.data.moveSpeed * boost * (dt / 1000);
           const obj = this.el.object3D;
           // Forward direction from camera yaw (ignore pitch)
           const yaw = (this.el.components['look-controls'] && this.el.components['look-controls'].yawObject)
