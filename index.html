@@ -374,6 +374,249 @@
     @media (hover: none) and (pointer: coarse) {
       #cinema-ui, #cinema-ui-2 { bottom: 190px; }
     }
+
+    /* ---------- arcade emulator screen ---------- */
+    #arcade-hud-btn {
+      position: fixed;
+      top: 94px;
+      left: 14px;
+      z-index: 310;
+      padding: 10px 14px;
+      border: 1px solid rgba(127, 255, 212, 0.45);
+      border-radius: 10px;
+      background: rgba(14, 22, 28, 0.82);
+      color: #7fffd4;
+      font: 700 13px/1 Arial, sans-serif;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+    }
+    #arcade-hud-btn:hover { background: rgba(24, 44, 48, 0.92); }
+
+    #arcade-3d {
+      position: fixed;
+      inset: 0;
+      z-index: 10; /* above WebGL canvas, below HUD and avatar overlay (z-index 11) */
+      overflow: hidden;
+      pointer-events: none;
+    }
+    #arcade-proj {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      transform-origin: 0 0;
+      backface-visibility: hidden;
+      pointer-events: none;
+      opacity: 0;
+      will-change: transform;
+      background: #05050a;
+    }
+    #arcade-proj.visible { opacity: 1; }
+    #arcade-frame {
+      position: absolute;
+      inset: 0;
+      width: 1280px !important;
+      height: 720px !important;
+      border: 0;
+      background: #000;
+      pointer-events: none;
+    }
+
+    /* Play / Focus mode: same mounted iframe, CSS-fitted into the viewport (never reparented) */
+    body.arcade-playing #arcade-3d {
+      z-index: 610;
+      background: #07050d;
+      pointer-events: auto;
+    }
+    body.arcade-playing #arcade-proj {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      box-shadow: 0 14px 60px rgba(0,0,0,0.7);
+      border: 1px solid rgba(127,255,212,0.28);
+    }
+    body.arcade-playing #arcade-frame { pointer-events: auto !important; }
+
+    body.arcade-active .joy { display: none !important; }
+    body.arcade-active #cinema-ui, body.arcade-active #cinema-ui-2 { display: none !important; }
+    body.arcade-active #coord-debug { display: none !important; }
+    body.arcade-playing .hud,
+    body.arcade-playing #media-controls,
+    body.arcade-playing #arcade-hud-btn { display: none !important; }
+
+    /* Play toolbar */
+    #arcade-play-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 620;
+      display: none;
+      pointer-events: none;
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    body.arcade-playing #arcade-play-overlay { display: block; }
+    #arcade-play-bar {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      background: rgba(16, 12, 28, 0.95);
+      border-bottom: 1px solid rgba(127,255,212,0.3);
+      color: #f0e9ff;
+      font-family: Arial, sans-serif;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.45);
+    }
+    #arcade-play-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: #7fffd4;
+      margin-right: 6px;
+      max-width: 40vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #arcade-play-hint {
+      font-size: 11px;
+      color: #c9aaff;
+      margin-left: auto;
+      margin-right: 4px;
+    }
+    .arcade-bar-btn {
+      appearance: none;
+      border: 1px solid rgba(150,120,255,0.4);
+      background: rgba(109, 76, 255, 0.25);
+      color: #f0e9ff;
+      font: 600 12px/1 Arial, sans-serif;
+      padding: 8px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .arcade-bar-btn:hover { background: rgba(109, 76, 255, 0.5); }
+    .arcade-bar-btn.primary { background: #6d4cff; border-color: #b9a6ff; }
+    .arcade-bar-btn.teal { background: rgba(23, 163, 132, 0.35); border-color: rgba(127,255,212,0.55); color: #7fffd4; }
+
+    /* Picker modal */
+    #arcade-ui {
+      position: fixed;
+      inset: 0;
+      z-index: 700;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(8, 5, 16, 0.76);
+      font-family: Arial, sans-serif;
+      color: #f0e9ff;
+      box-sizing: border-box;
+    }
+    #arcade-ui.open { display: flex; }
+    .arcade-dialog {
+      width: min(980px, 100%);
+      max-height: calc(100vh - 24px);
+      max-height: calc(100dvh - 24px);
+      display: flex;
+      flex-direction: column;
+      background: #141024;
+      border: 1px solid rgba(127, 255, 212, 0.4);
+      border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.7);
+      overflow: hidden;
+    }
+    .arcade-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      background: linear-gradient(90deg, #1f1738, #14292b);
+      border-bottom: 1px solid rgba(127,255,212,0.2);
+    }
+    .arcade-head-title { font-weight: 800; font-size: 16px; color: #7fffd4; }
+    .arcade-head-sub { font-size: 12px; color: #c9aaff; }
+    .arcade-spacer { flex: 1; }
+    .arcade-close {
+      background: transparent; border: 0; color: #f0e9ff; font-size: 20px;
+      cursor: pointer; padding: 4px 8px; border-radius: 8px;
+    }
+    .arcade-close:hover { background: rgba(255,255,255,0.12); }
+    .arcade-tabs {
+      display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 4px;
+    }
+    .arcade-tab {
+      appearance: none; border: 1px solid rgba(150,120,255,0.35);
+      background: rgba(109,76,255,0.12); color: #f0e9ff;
+      font: 600 12px/1 Arial, sans-serif; padding: 8px 12px; border-radius: 999px; cursor: pointer;
+    }
+    .arcade-tab.active { background: #6d4cff; border-color: #c9aaff; color: #fff; }
+    .arcade-body { overflow-y: auto; padding: 8px 12px 12px; -webkit-overflow-scrolling: touch; }
+    .arcade-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 8px;
+    }
+    .arcade-card {
+      appearance: none; text-align: left; cursor: pointer;
+      background: #1c1632; color: #f0e9ff;
+      border: 1px solid rgba(150,120,255,0.24);
+      border-radius: 10px; padding: 10px 11px;
+      font-family: Arial, sans-serif;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .arcade-card:hover { background: #261d45; border-color: rgba(201,170,255,0.6); }
+    .arcade-card.sel {
+      background: rgba(109, 76, 255, 0.32);
+      border-color: #7fffd4;
+      box-shadow: inset 0 0 0 1px rgba(127,255,212,0.45);
+    }
+    .arcade-card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .arcade-sys { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: #7fffd4; font-weight: 700; }
+    .arcade-pl { font-size: 10px; color: #c9aaff; background: rgba(201,170,255,0.12); padding: 2px 6px; border-radius: 999px; white-space: nowrap; }
+    .arcade-card-title { font-size: 13px; font-weight: 700; margin-top: 5px; line-height: 1.3; }
+
+    .arcade-custom {
+      margin-top: 12px; padding: 10px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(150,120,255,0.2); border-radius: 10px;
+    }
+    .arcade-custom-label { font-size: 12px; font-weight: 700; color: #c9aaff; margin-bottom: 6px; }
+    .arcade-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .arcade-row input {
+      flex: 1; min-width: 180px;
+      background: #0c0916; color: #f0e9ff;
+      border: 1px solid rgba(150,120,255,0.4); border-radius: 8px;
+      padding: 9px 10px; font-size: 13px;
+    }
+    .arcade-tip { font-size: 11px; color: rgba(240,233,255,0.68); margin-top: 6px; line-height: 1.45; }
+
+    #arcade-help { margin-top: 10px; font-size: 12px; }
+    #arcade-help summary { cursor: pointer; font-weight: 700; color: #7fffd4; padding: 6px 0; }
+    .arcade-help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 6px; }
+    .arcade-help-box { background: rgba(255,255,255,0.04); border-radius: 8px; padding: 9px 10px; line-height: 1.5; color: #e7dfff; }
+    .arcade-help-box b { color: #7fffd4; }
+    .arcade-help-box kbd {
+      background: #2b2248; border: 1px solid rgba(201,170,255,0.4); border-radius: 4px;
+      padding: 0 4px; font: 11px monospace; color: #fff;
+    }
+
+    .arcade-foot {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 10px 12px; border-top: 1px solid rgba(150,120,255,0.25);
+      background: #1a1430;
+      padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    }
+    #arcade-sel-wrap { flex: 1; min-width: 180px; }
+    #arcade-sel-title { font-weight: 700; font-size: 13px; }
+    #arcade-msg { font-size: 11px; color: #7fffd4; margin-top: 3px; min-height: 14px; }
+    #arcade-msg.err { color: #ff9d9d; }
+    @media (hover: none) and (pointer: coarse) {
+      #arcade-play-hint { display: none; }
+      .arcade-bar-btn { padding: 10px 12px; font-size: 13px; }
+    }
   </style>
 </head>
 
@@ -453,6 +696,21 @@
     <a-plane id="cinema2-screen" class="cinema-hit" width="6.5" height="3.66" position="0 3.2 0.16"
              material="color:#05050a; shader:flat"></a-plane>
     <a-entity light="type:point; intensity:0.5; distance:16; color:#b9a6ff" position="0 3.2 4"></a-entity>
+  </a-entity>
+
+  <!-- ============ ARCADE SCREEN ============ -->
+  <!-- Flush on the atrium wall (plane d = -53.595, ceiling y=3.805, floor y=0.61); visible right from spawn. -->
+  <a-entity id="arcade" position="-6.238 0 -69.624" rotation="0 325 0">
+    <a-box class="arcade-hit" width="4.8" height="2.86" depth="0.28" position="0 2.12 0"
+           material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
+    <a-plane class="arcade-hit" width="4.62" height="2.67" position="0 2.12 0.15"
+             material="color:#2affd5; transparent:true; opacity:0.22; shader:flat"></a-plane>
+    <a-plane id="arcade-screen" class="arcade-hit" width="4.44" height="2.5" position="0 2.12 0.16"
+             material="color:#05050a; shader:flat"></a-plane>
+    <a-plane class="arcade-hit" width="3.0" height="0.22" position="0 3.6 0.15"
+             material="color:#120e22; shader:flat"></a-plane>
+    <a-text class="arcade-hit" value="ARCADE" align="center" color="#7fffd4" width="3.0" position="0 3.6 0.18"></a-text>
+    <a-entity light="type:point; intensity:0.4; distance:12; color:#7fffd4" position="0 2.12 3"></a-entity>
   </a-entity>
 
   <!-- ============ GROUP ORACLE ============ -->
@@ -577,10 +835,10 @@
       wasd-controls
       look-controls>
       <a-sphere class="head" visible="false" random-color></a-sphere>
-      <a-cursor raycaster="objects: .face-back, .face-art, .btn-face, .oracle-btn a-text, .cinema-hit;" fuse="false"></a-cursor>
+      <a-cursor raycaster="objects: .face-back, .face-art, .btn-face, .oracle-btn a-text, .cinema-hit, .arcade-hit;" fuse="false"></a-cursor>
       <a-entity class="mouse-cursor"
                 cursor="rayOrigin: mouse; fuse: false"
-                raycaster="objects: .face-back, .face-art, .btn-face, .oracle-btn a-text, .cinema-hit; far: 200"></a-entity>
+                raycaster="objects: .face-back, .face-art, .btn-face, .oracle-btn a-text, .cinema-hit, .arcade-hit; far: 200"></a-entity>
     </a-entity>
   </a-entity>
 
@@ -653,6 +911,108 @@
     <input id="cinema-url-2" type="text" inputmode="url" autocomplete="off"
            placeholder="Paste a YouTube link for Downstairs" />
     <button id="cinema-load-2">Load</button>
+  </div>
+</div>
+
+<!-- Arcade emulator: single persistent iframe projected onto the in-world screen, or fitted in Play mode -->
+<button id="arcade-hud-btn" type="button" title="Open Arcade game picker">🕹️ Arcade</button>
+
+<div id="arcade-3d">
+  <div id="arcade-proj">
+    <iframe id="arcade-frame"
+            src="https://www.retrogames.cc/embed/17236-sonic-the-hedgehog-2-world-rev-a.html"
+            allow="autoplay; fullscreen; gamepad"
+            allowfullscreen
+            webkitallowfullscreen="true"
+            mozallowfullscreen="true"
+            scrolling="no"
+            frameborder="no"></iframe>
+  </div>
+</div>
+
+<div id="arcade-play-overlay" aria-label="Arcade play controls">
+  <div id="arcade-play-bar">
+    <span id="arcade-play-title">Sonic the Hedgehog 2</span>
+    <button class="arcade-bar-btn primary" id="arcade-p-games" type="button">🎮 Games</button>
+    <button class="arcade-bar-btn" id="arcade-p-restart" type="button" title="Reload emulator (restarts game)">↻ Restart</button>
+    <button class="arcade-bar-btn" id="arcade-p-fs" type="button">⛶ Fullscreen</button>
+    <span id="arcade-play-hint">Click the game once so keyboard reaches it · Esc = back to space</span>
+    <button class="arcade-bar-btn teal" id="arcade-p-exit" type="button">✕ Back to Space</button>
+  </div>
+</div>
+
+<div id="arcade-ui" role="dialog" aria-modal="true" aria-label="Arcade game picker">
+  <div class="arcade-dialog">
+    <div class="arcade-head">
+      <span class="arcade-head-title">🕹️ Arcade</span>
+      <span class="arcade-head-sub">Everyone on the wall sees the same game choice</span>
+      <span class="arcade-spacer"></span>
+      <button class="arcade-close" id="arcade-close" type="button" aria-label="Close Arcade">✕</button>
+    </div>
+    <div class="arcade-tabs" id="arcade-tabs">
+      <button class="arcade-tab active" data-sys="all" type="button">All</button>
+      <button class="arcade-tab" data-sys="genesis" type="button">Genesis</button>
+      <button class="arcade-tab" data-sys="snes" type="button">SNES</button>
+      <button class="arcade-tab" data-sys="n64" type="button">N64</button>
+      <button class="arcade-tab" data-sys="ps1" type="button">PS1</button>
+      <button class="arcade-tab" data-sys="arcade" type="button">Arcade / Metal Slug</button>
+    </div>
+    <div class="arcade-body">
+      <div class="arcade-grid" id="arcade-grid"></div>
+
+      <div class="arcade-custom">
+        <div class="arcade-custom-label">Add any retrogames.cc game (URL, &lt;iframe&gt; embed code, or game ID)</div>
+        <div class="arcade-row">
+          <input id="arcade-custom-url" type="text" autocomplete="off"
+                 placeholder="https://www.retrogames.cc/embed/9157-metal-slug-super-vehicle-001.html" />
+          <button class="arcade-bar-btn" id="arcade-custom-load" type="button">Load on Wall</button>
+          <button class="arcade-bar-btn primary" id="arcade-custom-play" type="button">▶ Play Now</button>
+        </div>
+        <div class="arcade-tip">
+          Find more games at <a id="arcade-search-link" href="https://www.retrogames.cc/" target="_blank" rel="noopener" style="color:#7fffd4;">retrogames.cc</a>:
+          open a game page, right-click its player → <b>Copy frame address</b>, and paste it above.
+        </div>
+        <div class="arcade-row" style="margin-top:6px;">
+          <input id="arcade-find" type="text" placeholder="Search retrogames.cc (e.g. Metal Slug, Crash, Smash)…" />
+          <button class="arcade-bar-btn" id="arcade-find-btn" type="button">Search site ↗</button>
+        </div>
+      </div>
+
+      <details id="arcade-help">
+        <summary>Controls, Gamepads, Touch & 2+ Player help</summary>
+        <div class="arcade-help-grid">
+          <div class="arcade-help-box">
+            <b>Keyboard (Player 1 default keys)</b><br>
+            D-pad: <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> · Start: <kbd>Enter</kbd> · Select: <kbd>Right Shift</kbd><br>
+            A: <kbd>Z</kbd> · B: <kbd>X</kbd> · X: <kbd>A</kbd> · Y: <kbd>S</kbd> · C/L1: <kbd>Q</kbd> · Z/R1: <kbd>E</kbd> · L2: <kbd>R</kbd> · R2: <kbd>T</kbd><br>
+            Click inside the game once so it receives keys. Space & Esc still work with our bar.
+          </div>
+          <div class="arcade-help-box">
+            <b>Gamepad & 2–4 players on ONE screen</b><br>
+            Plug in up to 4 controllers: gamepads 1–4 map to Players 1–4 automatically (RetroPad layout).<br>
+            <b>Keyboard-only 2P on one device:</b> in the game bottom bar open <b>Controls Settings → Player 2 → Keyboard</b>. Player 2 keys start blank: click a row's <b>Set</b>, press the key (e.g. <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> for D-pad, <kbd>N</kbd>/<kbd>M</kbd> for buttons), then <b>Update</b>. Two people can also share one keyboard once P2 keys are set.
+          </div>
+          <div class="arcade-help-box">
+            <b>Touchscreen</b><br>
+            On phones/tablets the player's built-in <b>Virtual Gamepad</b> (touch D-pad + buttons) appears automatically in Play mode. Use <b>⛶ Fullscreen</b> for a bigger view. Tap the game once to enable sound.
+          </div>
+          <div class="arcade-help-box">
+            <b>Playing with friends in the space</b><br>
+            Each browser runs its own live copy of the game on the shared screen — game inputs can't be injected across websites from remote browsers.<br>
+            • <b>Same screen (true local multiplayer):</b> 2+ controllers or shared/remapped keyboard in one Play view — works fully.<br>
+            • <b>Separate browsers:</b> try the player's built-in <b>Netplay</b> button (Rooms / Create a Room). It needs a working netplay server — default servers sometimes fail, so reliability isn't guaranteed. You can also play local co-op in one browser while friends watch on their wall.
+          </div>
+        </div>
+      </details>
+    </div>
+    <div class="arcade-foot">
+      <div id="arcade-sel-wrap">
+        <div id="arcade-sel-title">Sonic the Hedgehog 2</div>
+        <div id="arcade-msg">Selected — click Play Now, or put it on the 3D wall.</div>
+      </div>
+      <button class="arcade-bar-btn" id="arcade-wall-btn" type="button">📺 Put on 3D Wall</button>
+      <button class="arcade-bar-btn primary" id="arcade-play-btn" type="button">▶ Play Now</button>
+    </div>
   </div>
 </div>
 
@@ -1032,7 +1392,7 @@
     function tick(now){
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      if(active && player && (sx !== 0 || sy !== 0)){
+      if(active && !window.__hangoutArcadeActive && player && (sx !== 0 || sy !== 0)){
         const cam = player.getObject3D('camera');
         if(cam){
           cam.updateMatrixWorld(true);
@@ -1068,17 +1428,18 @@
     let lookMoved = false;
 
     document.addEventListener('pointerdown', (e) => {
-      if(e.pointerType !== 'touch' || lookId !== null) return;
+      if(window.__hangoutArcadeActive || e.pointerType !== 'touch' || lookId !== null) return;
       if(joy.contains(e.target)) return;
       if(e.target && e.target.closest && e.target.closest('#media-controls')) return;
       if(e.target && e.target.closest && e.target.closest('#cinema-ui, #cinema-ui-2')) return;
+      if(e.target && e.target.closest && e.target.closest('#arcade-ui, #arcade-3d, #arcade-play-overlay, #arcade-hud-btn')) return;
       lookId = e.pointerId;
       lookStartX = lookLastX = e.clientX;
       lookStartY = lookLastY = e.clientY;
       lookMoved = false;
     }, true);
     document.addEventListener('pointermove', (e) => {
-      if(e.pointerId !== lookId) return;
+      if(window.__hangoutArcadeActive || e.pointerId !== lookId) return;
       const dx = e.clientX - lookLastX;
       const dy = e.clientY - lookLastY;
       lookLastX = e.clientX;
@@ -2021,7 +2382,8 @@
     }
 
     function updateAvatarOverlay(){
-      const anyVisible = cinemas.some(function(c){ return c.screen && c.screen.projVisible; });
+      const arcadeWallOn = !!window.__hangoutArcadeWallVisible && !document.body.classList.contains('arcade-playing');
+      const anyVisible = arcadeWallOn || (!document.body.classList.contains('arcade-playing') && cinemas.some(function(c){ return c.screen && c.screen.projVisible; }));
       if(!anyVisible){
         if(_ovRenderer && _ovRenderer.domElement.style.display !== 'none'){
           _ovRenderer.domElement.style.display = 'none';
@@ -2048,6 +2410,10 @@
           c.screen.el.object3D.traverse(function(o){ if(o.isMesh) o.layers.enable(LAYER_DEPTH); });
         }
       });
+      const arcScreenEl = document.getElementById('arcade-screen');
+      if(arcScreenEl && arcScreenEl.object3D){
+        arcScreenEl.object3D.traverse(function(o){ if(o.isMesh) o.layers.enable(LAYER_DEPTH); });
+      }
       if(_houseMeshes){
         _houseMeshes.forEach(function(m){ m.layers.enable(LAYER_DEPTH); });
       } else {
@@ -2203,7 +2569,7 @@
         this.holdingSpawn = true;
         this.holdUntil = performance.now() + 2500;
         this._onKeyDown = this._onKeyDown.bind(this);
-        this._onJumpEvent = () => { this.jumpQueued = true; };
+        this._onJumpEvent = () => { if(window.__hangoutArcadeActive) return; this.jumpQueued = true; };
         this._refreshCollidables = this._refreshCollidables.bind(this);
         window.addEventListener('keydown', this._onKeyDown);
         window.addEventListener('hangout-jump', this._onJumpEvent);
@@ -2222,6 +2588,7 @@
         window.removeEventListener('hangout-jump', this._onJumpEvent);
       },
       _onKeyDown: function(e){
+        if(window.__hangoutArcadeActive) return;
         if(e.code === 'Space' && !e.repeat){
           const tag = (document.activeElement && document.activeElement.tagName) || '';
           if(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (document.activeElement && document.activeElement.isContentEditable)) return;
@@ -2350,11 +2717,15 @@
         }
 
         // Gamepad jump (A button = 0 on standard mapping)
-        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-        for(let i=0; i<pads.length; i++){
-          const p = pads[i];
-          if(p && p.connected && p.buttons && p.buttons[0] && p.buttons[0].pressed){
-            if(this.onGround) this.jumpQueued = true;
+        if(window.__hangoutArcadeActive){
+          this.jumpQueued = false;
+        } else {
+          const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+          for(let i=0; i<pads.length; i++){
+            const p = pads[i];
+            if(p && p.connected && p.buttons && p.buttons[0] && p.buttons[0].pressed){
+              if(this.onGround) this.jumpQueued = true;
+            }
           }
         }
 
@@ -2453,9 +2824,14 @@
       },
       init: function(){
         this._prevButtons = {};
+        this._wasPaused = false;
       },
       tick: function(time, dt){
         if(!dt) return;
+        if(window.__hangoutArcadeActive){
+          this._wasPaused = true;
+          return;
+        }
         const pads = navigator.getGamepads ? navigator.getGamepads() : [];
         let gp = null;
         for(let i=0; i<pads.length; i++){
@@ -2479,6 +2855,10 @@
           const b = gp.buttons && gp.buttons[i];
           return !!(b && (b.pressed || b.value > 0.5));
         };
+        if(this._wasPaused){
+          this._wasPaused = false;
+          for(let i=0; i<16; i++) this._prevButtons[i] = btnPressed(i);
+        }
         const btnJustPressed = (i) => {
           const now = btnPressed(i);
           const prev = !!this._prevButtons[i];
@@ -3169,6 +3549,7 @@
   updateCameraButton();
 
   document.addEventListener('keydown', function(e){
+    if(window.__hangoutArcadeActive) return;
     if(e.key !== 'Tab' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     const active = document.activeElement;
     if(active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' ||
@@ -3261,7 +3642,8 @@
   const WINDOW_MS = 650;
   const MAX_MOVE = 45;
   window.addEventListener('touchend', function(e){
-    if(e.target && e.target.closest && e.target.closest('button, input, textarea, select, a, #media-controls, #cinema-ui, #cinema-ui-2, .hud')) return;
+    if(window.__hangoutArcadeActive) return;
+    if(e.target && e.target.closest && e.target.closest('button, input, textarea, select, a, #media-controls, #cinema-ui, #cinema-ui-2, #arcade-ui, #arcade-3d, #arcade-play-overlay, #arcade-hud-btn, .hud')) return;
     const t = (e.changedTouches && e.changedTouches[0]);
     if(!t) return;
     const now = Date.now();
@@ -3323,6 +3705,7 @@
   }
 
   document.addEventListener('keydown', function(e){
+    if(window.__hangoutArcadeActive) return;
     if(e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     if(e.key !== 'Enter' && e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
     const active = document.activeElement;
@@ -3395,6 +3778,683 @@
     p.addEventListener('componentinitialized', onComponentInit);
     window.addEventListener('hangout-touch-look-ready', onTouchLookReady);
   }
+})();
+</script>
+
+<script>
+(function(){
+  'use strict';
+
+  var BASE = 'https://www.retrogames.cc/embed/';
+  function mk(sys, pl, slug, title){
+    return { sys: sys, pl: pl, slug: slug, title: title, url: BASE + slug + '.html' };
+  }
+
+  // All slugs verified live (HTTP 200, EJS_gameUrl present, no X-Frame-Options/CSP, BIOS configured for arcade).
+  var GAMES = [
+    // Featured multiplayer trio
+    mk('genesis', '2P', '17236-sonic-the-hedgehog-2-world-rev-a', 'Sonic the Hedgehog 2'),
+    mk('arcade', '2P', '9157-metal-slug-super-vehicle-001', 'Metal Slug (Arcade)'),
+    mk('ps1', '2P', '40238-tekken-3', 'Tekken 3'),
+
+    // Metal Slug / Arcade
+    mk('arcade', '2P', '9158-metal-slug-2-super-vehicle-001ii-ngm-2410-ngh-2410', 'Metal Slug 2'),
+    mk('arcade', '2P', '9159-metal-slug-3-ngh-2560', 'Metal Slug 3'),
+    mk('arcade', '2P', '9161-metal-slug-4-ngh-2630', 'Metal Slug 4'),
+    mk('arcade', '2P', '9165-metal-slug-5-jamma-pcb', 'Metal Slug 5'),
+    mk('arcade', '2P', '9170-metal-slug-x-super-vehicle-001-ngm-2500-ngh-2500', 'Metal Slug X'),
+
+    // Genesis
+    mk('genesis', '1P', '30299-sonic-the-hedgehog-usa-europe', 'Sonic the Hedgehog'),
+    mk('genesis', '2P', '30349-sonic-the-hedgehog-3-usa', 'Sonic the Hedgehog 3'),
+    mk('genesis', '2P', '28481-streets-of-rage-2-usa', 'Streets of Rage 2'),
+    mk('genesis', '2P', '16812-streets-of-rage-3-usa', 'Streets of Rage 3'),
+    mk('genesis', '2P', '30398-street-fighter-ii-special-champion-edition-usa', 'Street Fighter II SCE'),
+    mk('genesis', '2P', '29869-mortal-kombat-world', 'Mortal Kombat'),
+    mk('genesis', '2P', '16951-ultimate-mortal-kombat-3-usa', 'Ultimate Mortal Kombat 3'),
+    mk('genesis', '2–4P', '30412-nba-jam-tournament-edition-world', 'NBA Jam Tournament Edition'),
+    mk('genesis', '2P', '16712-golden-axe-world', 'Golden Axe'),
+    mk('genesis', '2P', '29647-altered-beast-usa-europe', 'Altered Beast'),
+    mk('genesis', '2P', '30224-contra-hard-corps-usa', 'Contra Hard Corps'),
+    mk('genesis', '2P', '28590-teenage-mutant-ninja-turtles-the-hyperstone-heist-usa', 'TMNT: Hyperstone Heist'),
+    mk('genesis', '2P', '16964-battletoads-double-dragon-usa', 'Battletoads & Double Dragon'),
+    mk('genesis', '2P', '28355-toe-jam-earl-usa-europe', 'ToeJam & Earl'),
+
+    // SNES
+    mk('snes', '2P', '20197-street-fighter-ii-turbo-hyper-fighting-usa', 'Street Fighter II Turbo'),
+    mk('snes', '2P', '23550-super-street-fighter-ii-the-new-challengers-usa', 'Super Street Fighter II'),
+    mk('snes', '2P', '23010-street-fighter-alpha-2-usa', 'Street Fighter Alpha 2'),
+    mk('snes', '2P', '23005-donkey-kong-country-usa', 'Donkey Kong Country'),
+    mk('snes', '2P', '22440-mortal-kombat-ii-usa', 'Mortal Kombat II'),
+    mk('snes', '2P', '23432-ultimate-mortal-kombat-3-usa', 'Ultimate Mortal Kombat 3'),
+    mk('snes', '2P', '24621-teenage-mutant-ninja-turtles-iv-turtles-in-time-usa', 'TMNT IV: Turtles in Time'),
+    mk('snes', '2–4P', '17398-super-bomberman-usa', 'Super Bomberman'),
+    mk('snes', '2–4P', '24114-super-bomberman-2-usa', 'Super Bomberman 2'),
+    mk('snes', '2–4P', '23381-nba-jam-tournament-edition-usa', 'NBA Jam Tournament Edition'),
+    mk('snes', '2P', '17355-killer-instinct-usa', 'Killer Instinct'),
+    mk('snes', '2P', '23268-contra-iii-the-alien-wars-usa', 'Contra III: The Alien Wars'),
+    mk('snes', '2P', '17377-final-fight-usa', 'Final Fight'),
+    mk('snes', '1P', '20082-f-zero-usa', 'F-Zero'),
+    mk('snes', '1P', '16893-super-metroid-japan-usa-en-ja', 'Super Metroid'),
+
+    // N64
+    mk('n64', '2–4P', '32117-super-smash-bros-usa', 'Super Smash Bros.'),
+    mk('n64', '2–4P', '45052-smash-remix-1-4-0', 'Smash Remix'),
+    mk('n64', '2P', '32409-wave-race-64-usa', 'Wave Race 64'),
+    mk('n64', '2–4P', '32471-007-goldeneye-usa', '007 GoldenEye'),
+    mk('n64', '2–4P', '45131-mario-kart-64-amped-up-v2-95a', 'Mario Kart 64: Amped Up'),
+    mk('n64', '2–4P', '32121-star-fox-64-usa', 'Star Fox 64'),
+    mk('n64', '2–4P', '32319-f-zero-x-usa', 'F-Zero X'),
+    mk('n64', '2–4P', '32279-bomberman-64-usa', 'Bomberman 64'),
+    mk('n64', '2–4P', '32254-wwf-no-mercy-usa', 'WWF No Mercy'),
+    mk('n64', '2P', '33021-mortal-kombat-trilogy-usa', 'Mortal Kombat Trilogy'),
+    mk('n64', '2P', '32280-killer-instinct-gold-usa', 'Killer Instinct Gold'),
+    mk('n64', '1P', '32914-banjo-kazooie-usa', 'Banjo-Kazooie'),
+
+    // PS1
+    mk('ps1', '2P', '41514-tekken-2', 'Tekken 2'),
+    mk('ps1', '2P', '41623-bloody-roar-2-bringer-of-new-age', 'Bloody Roar 2'),
+    mk('ps1', '1P', '40784-crash-bandicoot', 'Crash Bandicoot'),
+    mk('ps1', '2–4P', '41687-crash-team-racing', 'Crash Team Racing'),
+    mk('ps1', '2–4P', '40085-crash-bash', 'Crash Bash'),
+    mk('ps1', '2P', '41913-street-fighter-alpha-3', 'Street Fighter Alpha 3'),
+    mk('ps1', '2P', '42360-marvel-vs-capcom-clash-of-super-heroes', 'Marvel vs. Capcom'),
+    mk('ps1', '2P', '40811-mortal-kombat-4', 'Mortal Kombat 4'),
+    mk('ps1', '2P', '40808-mortal-kombat-trilogy', 'Mortal Kombat Trilogy'),
+    mk('ps1', '2P', '41717-dead-or-alive', 'Dead or Alive'),
+    mk('ps1', '2P', '41843-rival-schools-united-by-fate', 'Rival Schools'),
+    mk('ps1', '1P', '41558-ridge-racer-type-4', 'Ridge Racer Type 4'),
+    mk('ps1', '2P', '43709-gran-turismo-2-usa-arcade-mode', 'Gran Turismo 2 (Arcade)'),
+    mk('ps1', '2P', '40065-metal-slug-x', 'Metal Slug X (PS1)')
+  ];
+  var SYS_NAMES = { genesis: 'Genesis', snes: 'SNES', n64: 'N64', ps1: 'PS1', arcade: 'Arcade' };
+
+  var frame = document.getElementById('arcade-frame');
+  var proj = document.getElementById('arcade-proj');
+  var stage = document.getElementById('arcade-3d');
+  var screenEl = document.getElementById('arcade-screen');
+  var arcadeEnt = document.getElementById('arcade');
+  var hudBtn = document.getElementById('arcade-hud-btn');
+  var ui = document.getElementById('arcade-ui');
+  var grid = document.getElementById('arcade-grid');
+  var selTitleEl = document.getElementById('arcade-sel-title');
+  var msgEl = document.getElementById('arcade-msg');
+  var playTitleEl = document.getElementById('arcade-play-title');
+  var playBar = document.getElementById('arcade-play-bar');
+  var customInput = document.getElementById('arcade-custom-url');
+  var findInput = document.getElementById('arcade-find');
+
+  var PROJ_W = 1280, PROJ_H = 720;
+  var SCR_W = 4.44, SCR_H = 2.5;
+  var NAF_TYPE = 'arcade-game';
+
+  var pickerOpen = false;
+  var playing = false;
+  var controlsPaused = false;
+  var activeTab = 'all';
+  var current = { url: GAMES[0].url, title: GAMES[0].title };
+  var selected = { url: GAMES[0].url, title: GAMES[0].title };
+  var currentTs = 0; // 0 = initial local default (never pushed over peers' explicit picks)
+
+  function setMsg(text, isErr){
+    if(!msgEl) return;
+    msgEl.textContent = text || '';
+    msgEl.classList.toggle('err', !!isErr);
+  }
+
+  function homography(q){
+    var x0 = q[0].x, y0 = q[0].y;
+    var x1 = q[1].x, y1 = q[1].y;
+    var x2 = q[2].x, y2 = q[2].y;
+    var x3 = q[3].x, y3 = q[3].y;
+    var sx = x0 - x1 + x2 - x3;
+    var sy = y0 - y1 + y2 - y3;
+    var a, b, c, d, e, f, g, h;
+    if(Math.abs(sx) < 1e-7 && Math.abs(sy) < 1e-7){
+      a = x1 - x0; b = x3 - x0; c = x0;
+      d = y1 - y0; e = y3 - y0; f = y0;
+      g = 0; h = 0;
+    } else {
+      var dx1 = x1 - x2, dx2 = x3 - x2;
+      var dy1 = y1 - y2, dy2 = y3 - y2;
+      var den = dx1 * dy2 - dx2 * dy1 || 1e-7;
+      g = (sx * dy2 - dx2 * sy) / den;
+      h = (dx1 * sy - sx * dy1) / den;
+      a = x1 - x0 + g * x1;
+      b = x3 - x0 + h * x3;
+      c = x0;
+      d = y1 - y0 + g * y1;
+      e = y3 - y0 + h * y3;
+      f = y0;
+    }
+    return { a: a, b: b, c: c, d: d, e: e, f: f, g: g, h: h };
+  }
+
+  // ---- URL / iframe snippet parsing ----
+  function normalizeUrl(raw){
+    var s = String(raw || '').trim();
+    if(!s) return { error: 'Paste a retrogames.cc embed URL, <iframe> code, or game ID.' };
+
+    if(s.indexOf('<') !== -1){
+      var m = s.match(/\bsrc\s*=\s*["']([^"']+)["']/i) || s.match(/\bsrc\s*=\s*([^\s>]+)/i);
+      if(m){ s = m[1]; }
+      else {
+        try {
+          var doc = new DOMParser().parseFromString(s, 'text/html');
+          var ifr = doc.querySelector('iframe[src]');
+          if(ifr) s = ifr.getAttribute('src');
+        } catch(e){}
+      }
+    }
+    s = s.trim().replace(/^['"]|['"]$/g, '');
+    if(/^\/\//.test(s)) s = 'https:' + s;
+    else if(/^www\./i.test(s) || /^retrogames\.cc/i.test(s)) s = 'https://' + s;
+
+    // Bare game ID (e.g. 9157) or slug -> retrogames embed URL
+    if(/^\d+$/.test(s)) return { url: BASE + s + '.html' };
+    if(/^[a-zA-Z0-9][a-zA-Z0-9-]*(\.html)?$/.test(s) && s.indexOf('http') !== 0){
+      return { url: BASE + s.replace(/\.html$/, '') + '.html' };
+    }
+
+    try {
+      var u = new URL(s);
+      if(u.protocol !== 'https:' && u.protocol !== 'http:') return { error: 'Only http/https URLs are allowed.' };
+      if(!/^https?:\/\//i.test(u.hostname)) return { error: 'Invalid URL host.' };
+      return { url: u.href };
+    } catch(e){
+      return { error: 'Could not read that URL. Try a full https://www.retrogames.cc/embed/… link or <iframe> snippet.' };
+    }
+  }
+
+  function titleFromUrl(url){
+    try {
+      var last = new URL(url).pathname.split('/').pop() || '';
+      last = last.replace(/\.html$/i, '').replace(/^\d+-/, '').replace(/-(usa|world|japan|europe|rev-a|en-ja).*$/i, '');
+      var words = last.split('-').filter(Boolean);
+      return words.map(function(w){
+        if(/^(ii|iii|iv|vi|vii|x|snes|n64|ps1)$/i.test(w)) return w.toUpperCase();
+        return w.charAt(0).toUpperCase() + w.slice(1);
+      }).join(' ') || 'Custom Game';
+    } catch(e){ return 'Custom Game'; }
+  }
+
+  function isValidUrl(u){
+    try {
+      var p = new URL(u);
+      return (p.protocol === 'http:' || p.protocol === 'https:') && u.length < 1200;
+    } catch(e){ return false; }
+  }
+
+  // ---- load & network sync ----
+  function loadGame(url, title, pushToRoom){
+    if(!isValidUrl(url)) { setMsg('Invalid game URL.', true); return false; }
+    title = title || titleFromUrl(url);
+    current.url = url;
+    current.title = title;
+    selected.url = url;
+    selected.title = title;
+
+    if(frame.getAttribute('src') !== url) frame.setAttribute('src', url);
+    if(playTitleEl) playTitleEl.textContent = title;
+    if(selTitleEl) selTitleEl.textContent = title;
+    highlightSelected();
+
+    if(pushToRoom){
+      currentTs = Date.now();
+      broadcast({ kind: 'state', url: url, title: title, ts: currentTs });
+    }
+    return true;
+  }
+
+  function myId(){
+    return (window.NAF && NAF.clientId) || null;
+  }
+
+  function broadcast(obj){
+    try {
+      if(window.NAF && NAF.connection && NAF.connection.broadcastData && myId()){
+        obj.sender = myId();
+        NAF.connection.broadcastData(NAF_TYPE, JSON.stringify(obj));
+      }
+    } catch(e){}
+  }
+
+  function onNetMessage(clientId, raw){
+    var msg = raw;
+    if(typeof raw === 'string'){ try { msg = JSON.parse(raw); } catch(e){ return; } }
+    if(!msg || typeof msg !== 'object') return;
+    if(msg.sender && myId() && msg.sender === myId()) return;
+
+    if(msg.kind === 'request'){
+      if(currentTs > 0) broadcast({ kind: 'state', url: current.url, title: current.title, ts: currentTs });
+      return;
+    }
+    if(msg.kind !== 'state' || !isValidUrl(msg.url)) return;
+    var ts = Number(msg.ts) || 0;
+    if(!ts || ts <= currentTs || ts > Date.now() + 60000) return;
+    if(current.url === msg.url && Math.abs(ts - currentTs) < 2000) { currentTs = ts; return; }
+    currentTs = ts;
+    loadGame(msg.url, msg.title || titleFromUrl(msg.url), false);
+    currentTs = ts; // loadGame(pushToRoom=false) leaves currentTs untouched, but keep explicit
+    setMsg('Loaded from room: ' + current.title, false);
+  }
+
+  var nafSubscribed = false;
+  (function waitForNAF(){
+    if(window.NAF && NAF.connection && NAF.connection.subscribeToDataChannel && !nafSubscribed){
+      nafSubscribed = true;
+      try {
+        NAF.connection.subscribeToDataChannel(NAF_TYPE, function(clientId, type, data){
+          onNetMessage(clientId, data);
+        });
+        document.body.addEventListener('clientConnected', function(e){
+          if(currentTs > 0){
+            var cid = e.detail && e.detail.clientId;
+            try {
+              if(cid) NAF.connection.sendData(cid, NAF_TYPE, JSON.stringify({ kind: 'state', url: current.url, title: current.title, ts: currentTs, sender: myId() }));
+            } catch(err){}
+          }
+        });
+        // Ask peers what is currently on their arcade screen.
+        broadcast({ kind: 'request' });
+        setTimeout(function(){ if(currentTs === 0) broadcast({ kind: 'request' }); }, 2500);
+      } catch(e){}
+      return;
+    }
+    if(!nafSubscribed) setTimeout(waitForNAF, 300);
+  })();
+
+  // ---- picker rendering ----
+  function renderTabs(){
+    var tabs = document.querySelectorAll('#arcade-tabs .arcade-tab');
+    Array.prototype.forEach.call(tabs, function(b){
+      b.classList.toggle('active', b.getAttribute('data-sys') === activeTab);
+    });
+  }
+
+  function renderGrid(){
+    if(!grid) return;
+    grid.innerHTML = '';
+    var list = GAMES.filter(function(g){ return activeTab === 'all' || g.sys === activeTab; });
+    list.forEach(function(g){
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'arcade-card' + (g.url === selected.url ? ' sel' : '');
+      card.setAttribute('data-url', g.url);
+
+      var top = document.createElement('div');
+      top.className = 'arcade-card-top';
+      var sysSpan = document.createElement('span');
+      sysSpan.className = 'arcade-sys';
+      sysSpan.textContent = SYS_NAMES[g.sys] || g.sys;
+      var plSpan = document.createElement('span');
+      plSpan.className = 'arcade-pl';
+      plSpan.textContent = g.pl;
+      top.appendChild(sysSpan);
+      top.appendChild(plSpan);
+
+      var t = document.createElement('div');
+      t.className = 'arcade-card-title';
+      t.textContent = g.title;
+
+      card.appendChild(top);
+      card.appendChild(t);
+      card.addEventListener('click', function(){
+        selected = { url: g.url, title: g.title };
+        if(selTitleEl) selTitleEl.textContent = g.title;
+        setMsg('Selected: ' + g.title + ' — click ▶ Play Now or 📺 Put on 3D Wall.', false);
+        highlightSelected();
+      });
+      card.addEventListener('dblclick', function(){
+        loadAndPlay(g.url, g.title);
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function highlightSelected(){
+    if(!grid) return;
+    var cards = grid.querySelectorAll('.arcade-card');
+    Array.prototype.forEach.call(cards, function(c){
+      c.classList.toggle('sel', c.getAttribute('data-url') === selected.url);
+    });
+  }
+
+  // ---- controls pause / resume ----
+  function pauseWorldControls(){
+    if(controlsPaused) return;
+    controlsPaused = true;
+    var p = document.getElementById('player');
+    if(!p || !p.components) return;
+    var wasd = p.components['wasd-controls'];
+    if(wasd){
+      wasd.data.enabled = false;
+      try { wasd.pause(); } catch(e){}
+      wasd.keys = {};
+      if(wasd.velocity) wasd.velocity.set(0, 0, 0);
+    }
+    var lc = p.components['look-controls'];
+    if(lc){
+      p.setAttribute('look-controls', 'enabled', false);
+      try { lc.pause(); } catch(e){}
+    }
+  }
+
+  function resumeWorldControls(){
+    if(!controlsPaused) return;
+    controlsPaused = false;
+    var p = document.getElementById('player');
+    if(!p || !p.components) return;
+    var wasd = p.components['wasd-controls'];
+    if(wasd){
+      wasd.data.enabled = true;
+      wasd.keys = {};
+      if(wasd.velocity) wasd.velocity.set(0, 0, 0);
+      try { wasd.play(); } catch(e){}
+    }
+    var lc = p.components['look-controls'];
+    if(lc){
+      p.setAttribute('look-controls', 'enabled', true);
+      try { lc.play(); } catch(e){}
+    }
+  }
+
+  function syncMode(){
+    var active = pickerOpen || playing;
+    window.__hangoutArcadeActive = active;
+    document.body.classList.toggle('arcade-active', active);
+    document.body.classList.toggle('arcade-playing', playing);
+    if(ui){
+      ui.classList.toggle('open', pickerOpen);
+      ui.setAttribute('aria-hidden', pickerOpen ? 'false' : 'true');
+    }
+    if(active) pauseWorldControls(); else resumeWorldControls();
+    if(playing){
+      layoutPlay();
+      if(document.activeElement && document.activeElement !== document.body && document.activeElement.blur){
+        try { document.activeElement.blur(); } catch(e){}
+      }
+    }
+    if(!playing && !pickerOpen) updateWallProjection(true);
+  }
+
+  // ---- layout: Play mode vs Wall mode ----
+  function layoutPlay(){
+    if(!playBar || !proj) return;
+    var br = playBar.getBoundingClientRect();
+    var top = Math.max(40, br.bottom || 48) + 6;
+    var availW = Math.max(160, window.innerWidth - 20);
+    var availH = Math.max(120, window.innerHeight - top - 10);
+    var scale = Math.min(availW / PROJ_W, availH / PROJ_H);
+    var tx = (window.innerWidth - PROJ_W * scale) / 2;
+    var ty = top + (availH - PROJ_H * scale) / 2;
+    proj.classList.add('visible');
+    proj.style.transform = 'translate(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px) scale(' + scale.toFixed(5) + ')';
+  }
+
+  function openPicker(){
+    if(pickerOpen) return;
+    pickerOpen = true;
+    selected = { url: current.url, title: current.title };
+    if(selTitleEl) selTitleEl.textContent = current.title;
+    setMsg(current.url ? 'Now on screen: ' + current.title : '', false);
+    renderTabs();
+    renderGrid();
+    syncMode();
+  }
+
+  function closePicker(){
+    if(!pickerOpen) return;
+    pickerOpen = false;
+    syncMode();
+  }
+
+  function enterPlay(){
+    playing = true;
+    pickerOpen = false;
+    syncMode();
+  }
+
+  function exitPlay(){
+    playing = false;
+    pickerOpen = false;
+    proj.classList.remove('visible');
+    syncMode();
+  }
+
+  function loadAndWall(url, title){
+    if(loadGame(url, title, true)){
+      closePicker();
+      if(playing) exitPlay();
+    }
+  }
+
+  function loadAndPlay(url, title){
+    if(loadGame(url, title, true)) enterPlay();
+  }
+
+  // ---- wall projection (only while in wall mode) ----
+  var _houseMeshes = null;
+  var _houseRetryAt = 0;
+  var _pray = null, _pcam = null, _pcenter = null, _pnormal = null, _pv = null;
+  var _occAt = 0, _occVisible = true;
+
+  function ensureThreeTemps(){
+    if(_pray || !window.THREE) return;
+    _pray = new THREE.Raycaster();
+    _pcam = new THREE.Vector3();
+    _pcenter = new THREE.Vector3();
+    _pnormal = new THREE.Vector3();
+    _pv = new THREE.Vector4();
+  }
+
+  function setWallVisible(v){
+    window.__hangoutArcadeWallVisible = v;
+    if(proj) proj.classList.toggle('visible', v);
+  }
+
+  function isOccluded(geom, cam){
+    ensureThreeTemps();
+    var now = performance.now();
+    if(now - _occAt < 250) return !_occVisible;
+    _occAt = now;
+
+    if(!_houseMeshes || (!_houseMeshes.length && now > _houseRetryAt)){
+      _houseMeshes = [];
+      _houseRetryAt = now + 3000;
+      document.querySelectorAll('a-entity[gltf-model]').forEach(function(el){
+        if((el.getAttribute('gltf-model') || '').indexOf('Luxury_House') >= 0){
+          el.object3D.traverse(function(o){ if(o.isMesh && o.geometry) _houseMeshes.push(o); });
+        }
+      });
+    }
+    if(!_houseMeshes.length) return false;
+
+    cam.getWorldPosition(_pcam);
+    var targets = geom.corners.concat([_pcenter.setFromMatrixPosition(geom.matrix)]);
+    var blocked = 0;
+    for(var i = 0; i < targets.length; i++){
+      var dir = targets[i].clone().sub(_pcam);
+      var dist = dir.length();
+      if(dist < 0.3) continue;
+      _pray.set(_pcam, dir.normalize());
+      _pray.far = Math.max(0.1, dist - 0.2);
+      if(_pray.intersectObjects(_houseMeshes, false).length) blocked++;
+    }
+    _occVisible = blocked < 3;
+    return !_occVisible;
+  }
+
+  function updateWallProjection(force){
+    if(playing || !screenEl || !screenEl.object3D || !window.THREE){
+      if(window.__hangoutArcadeWallVisible) setWallVisible(false);
+      return;
+    }
+    var sceneEl = document.querySelector('a-scene');
+    var cam = sceneEl && sceneEl.camera;
+    if(!cam) return;
+    ensureThreeTemps();
+
+    screenEl.object3D.updateWorldMatrix(true, false);
+    var m = screenEl.object3D.matrixWorld;
+    var hw = SCR_W / 2, hh = SCR_H / 2;
+    var corners = [
+      new THREE.Vector3(-hw,  hh, 0).applyMatrix4(m),
+      new THREE.Vector3( hw,  hh, 0).applyMatrix4(m),
+      new THREE.Vector3( hw, -hh, 0).applyMatrix4(m),
+      new THREE.Vector3(-hw, -hh, 0).applyMatrix4(m)
+    ];
+
+    cam.updateMatrixWorld();
+    cam.getWorldPosition(_pcam);
+    _pcenter.setFromMatrixPosition(m);
+    _pnormal.set(0, 0, 1).transformDirection(m);
+    if(_pcam.clone().sub(_pcenter).dot(_pnormal) <= 0.12){ setWallVisible(false); return; }
+
+    var vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    var pts = [];
+    var vw = window.innerWidth, vh = window.innerHeight;
+    for(var i = 0; i < 4; i++){
+      var p = corners[i];
+      _pv.set(p.x, p.y, p.z, 1).applyMatrix4(vp);
+      if(_pv.w <= 0.05){ setWallVisible(false); return; }
+      pts.push({ x: (_pv.x / _pv.w * 0.5 + 0.5) * vw, y: (-_pv.y / _pv.w * 0.5 + 0.5) * vh });
+    }
+
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    pts.forEach(function(p){
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+    });
+    if(maxX < 0 || minX > vw || maxY < 0 || minY > vh){ setWallVisible(false); return; }
+
+    var area = Math.abs((pts[1].x - pts[0].x) * (pts[3].y - pts[0].y) - (pts[3].x - pts[0].x) * (pts[1].y - pts[0].y));
+    if(area < 400){ setWallVisible(false); return; }
+
+    if(isOccluded({ corners: corners, matrix: m }, cam)){ setWallVisible(false); return; }
+
+    var H = homography(pts);
+    var A = H.a / PROJ_W, B = H.b / PROJ_H, C = H.c;
+    var D = H.d / PROJ_W, E = H.e / PROJ_H, F = H.f;
+    var G = H.g / PROJ_W, I = H.h / PROJ_H;
+    var mat = [A, D, 0, G, B, E, 0, I, 0, 0, 1, 0, C, F, 0, 1]
+      .map(function(v){ return Math.round(v * 1e6) / 1e6; }).join(',');
+    proj.style.transform = 'matrix3d(' + mat + ')';
+    setWallVisible(true);
+  }
+
+  // ---- wiring ----
+  if(hudBtn) hudBtn.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); openPicker(); });
+  if(arcadeEnt) arcadeEnt.addEventListener('click', function(e){
+    if(window.__hangoutArcadeActive) return;
+    openPicker();
+  });
+  var closeBtn = document.getElementById('arcade-close');
+  if(closeBtn) closeBtn.addEventListener('click', closePicker);
+  if(ui) ui.addEventListener('click', function(e){ if(e.target === ui) closePicker(); });
+
+  var tabsWrap = document.getElementById('arcade-tabs');
+  if(tabsWrap) tabsWrap.addEventListener('click', function(e){
+    var b = e.target && e.target.closest ? e.target.closest('.arcade-tab') : null;
+    if(!b) return;
+    activeTab = b.getAttribute('data-sys') || 'all';
+    renderTabs();
+    renderGrid();
+  });
+
+  var wallBtn = document.getElementById('arcade-wall-btn');
+  var playBtn = document.getElementById('arcade-play-btn');
+  if(wallBtn) wallBtn.addEventListener('click', function(){ loadAndWall(selected.url, selected.title); });
+  if(playBtn) playBtn.addEventListener('click', function(){ loadAndPlay(selected.url, selected.title); });
+
+  var cLoad = document.getElementById('arcade-custom-load');
+  var cPlay = document.getElementById('arcade-custom-play');
+  function runCustom(play){
+    var parsed = normalizeUrl(customInput ? customInput.value : '');
+    if(parsed.error){ setMsg(parsed.error, true); return; }
+    var t = titleFromUrl(parsed.url);
+    setMsg('Loading: ' + t, false);
+    if(play) loadAndPlay(parsed.url, t);
+    else loadAndWall(parsed.url, t);
+  }
+  if(cLoad) cLoad.addEventListener('click', function(){ runCustom(false); });
+  if(cPlay) cPlay.addEventListener('click', function(){ runCustom(true); });
+  if(customInput) customInput.addEventListener('keydown', function(e){
+    e.stopPropagation();
+    if(e.key === 'Enter') runCustom(true);
+  });
+  if(findInput) findInput.addEventListener('keydown', function(e){ e.stopPropagation(); });
+
+  var findBtn = document.getElementById('arcade-find-btn');
+  if(findBtn) findBtn.addEventListener('click', function(){
+    var q = (findInput && findInput.value || '').trim();
+    var url = q ? 'https://www.retrogames.cc/search?q=' + encodeURIComponent(q) : 'https://www.retrogames.cc/';
+    window.open(url, '_blank', 'noopener');
+  });
+
+  // Play bar buttons
+  var pGames = document.getElementById('arcade-p-games');
+  var pRestart = document.getElementById('arcade-p-restart');
+  var pFs = document.getElementById('arcade-p-fs');
+  var pExit = document.getElementById('arcade-p-exit');
+  if(pGames) pGames.addEventListener('click', openPicker);
+  if(pExit) pExit.addEventListener('click', exitPlay);
+  if(pRestart) pRestart.addEventListener('click', function(){
+    var u = current.url;
+    frame.setAttribute('src', u);
+  });
+  if(pFs) pFs.addEventListener('click', function(){
+    var docEl = document.documentElement;
+    if(document.fullscreenElement || document.webkitFullscreenElement){
+      try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch(e){}
+    } else {
+      try {
+        var req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        if(req) req.call(docEl);
+      } catch(e){}
+    }
+  });
+  document.addEventListener('fullscreenchange', function(){ if(playing) layoutPlay(); });
+  window.addEventListener('resize', function(){
+    if(playing) layoutPlay(); else updateWallProjection(true);
+  });
+
+  // Escape closes picker first, then exits Play (capture so cinema's Esc handler doesn't also fire).
+  window.addEventListener('keydown', function(e){
+    if(e.key !== 'Escape') return;
+    if(!pickerOpen && !playing) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(pickerOpen) closePicker();
+    else exitPlay();
+  }, true);
+
+  (function loop(){
+    try { updateWallProjection(false); } catch(e){}
+    requestAnimationFrame(loop);
+  })();
+
+  renderTabs();
+  renderGrid();
+  syncMode();
+
+  window.__hangoutArcadeWallVisible = false;
+  window.__hangoutArcade = {
+    openPicker: openPicker,
+    closePicker: closePicker,
+    enterPlay: enterPlay,
+    exitPlay: exitPlay,
+    loadGame: function(url, title, push){ return loadGame(url, title, !!push); },
+    getState: function(){
+      return {
+        pickerOpen: pickerOpen, playing: playing, arcadeActive: !!window.__hangoutArcadeActive,
+        controlsPaused: controlsPaused, url: frame.getAttribute('src'),
+        currentTitle: current.title, currentTs: currentTs,
+        wallVisible: !!window.__hangoutArcadeWallVisible,
+        transform: proj ? proj.style.transform : ''
+      };
+    }
+  };
 })();
 </script>
 
