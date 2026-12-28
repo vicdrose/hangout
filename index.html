@@ -572,7 +572,8 @@
       id="player"
       networked="template:#avatar-template; attachTemplateToLocal:false;"
       camera
-      position="0 2.1 0"
+      position="-13 5.66 -71.23"
+      rotation="0 218.16 0"
       wasd-controls
       look-controls>
       <a-sphere class="head" visible="false" random-color></a-sphere>
@@ -2402,9 +2403,9 @@
           // No ground found at all; keep falling but recover.
           this.onGround = false;
           if(pos.y < -10){
-            pos.y = this.data.eyeHeight + 0.5;
+            pos.y = 5.66;
             this.velY = 0;
-            pos.x = 0; pos.z = 0;
+            pos.x = -13; pos.z = -71.23;
             this.onGround = true;
           }
         }
