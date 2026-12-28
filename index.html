@@ -572,8 +572,8 @@
       id="player"
       networked="template:#avatar-template; attachTemplateToLocal:false;"
       camera
-      position="-13 6.5 -71.23"
-      rotation="0 218.16 0"
+      position="-25 3 -70.03"
+      rotation="0 274.92 0"
       wasd-controls
       look-controls>
       <a-sphere class="head" visible="false" random-color></a-sphere>
@@ -2204,7 +2204,7 @@
         this.jumpQueued = false;
         this.hasHouseMesh = false;
         this.holdingSpawn = true;
-        this.holdUntil = performance.now() + 6000;
+        this.holdUntil = performance.now() + 2500;
         this._onKeyDown = this._onKeyDown.bind(this);
         this._onJumpEvent = () => { this.jumpQueued = true; };
         this._refreshCollidables = this._refreshCollidables.bind(this);
@@ -2420,9 +2420,9 @@
           // No ground found at all; keep falling but recover.
           this.onGround = false;
           if(pos.y < -10){
-            pos.y = 6.5;
+            pos.y = 3;
             this.velY = 0;
-            pos.x = -13; pos.z = -71.23;
+            pos.x = -25; pos.z = -70.03;
             this.onGround = true;
           }
         }
