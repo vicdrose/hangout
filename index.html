@@ -168,8 +168,6 @@
     }
     .media-buttons {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
       gap: 8px;
     }
     #camera-preview {
@@ -605,7 +603,6 @@
   <div class="media-buttons">
     <button id="mic-toggle" class="media-btn off" type="button" aria-label="Enable microphone" aria-pressed="false">🎙️ Mic Off</button>
     <button id="camera-toggle" class="media-btn off" type="button" aria-label="Enable video" aria-pressed="false">📷 Video Off</button>
-    <button id="debug-toggle" class="media-btn off" type="button" aria-label="Toggle debug coordinates" aria-pressed="false">🧭 Debug (Enter)</button>
   </div>
   <video id="camera-preview" autoplay muted playsinline></video>
 </div>
@@ -3006,7 +3003,6 @@
 
   // ---------- debug coordinates ----------
   const overlay = document.getElementById('coord-debug');
-  const button = document.getElementById('debug-toggle');
   let debugOn = false;
 
   function fmt(n){ return (Math.round(n * 100) / 100).toFixed(2); }
@@ -3014,11 +3010,6 @@
   function setDebug(on){
     debugOn = !!on;
     if(overlay) overlay.classList.toggle('hidden', !debugOn);
-    if(button){
-      button.classList.toggle('on', debugOn);
-      button.classList.toggle('off', !debugOn);
-      button.setAttribute('aria-pressed', String(debugOn));
-    }
   }
 
   function tick(){
@@ -3049,22 +3040,12 @@
     requestAnimationFrame(tick);
   }
 
-  if(button){
-    button.addEventListener('click', function(e){
-      e.preventDefault();
-      setDebug(!debugOn);
-    });
-  }
-
   document.addEventListener('keydown', function(e){
     if(e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     if(e.key !== 'Enter' && e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
     const active = document.activeElement;
     if(active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' ||
-      active.tagName === 'SELECT' || active.isContentEditable)) return;
-    if(active && active.tagName === 'BUTTON' && active !== button) return;
-    // Prevent the debug button's own Enter-triggered click (would double-toggle).
-    e.preventDefault();
+      active.tagName === 'SELECT' || active.tagName === 'BUTTON' || active.isContentEditable)) return;
     setDebug(!debugOn);
   });
 
