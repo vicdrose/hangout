@@ -1993,10 +1993,106 @@
       syncLinkedFromPrimary();
     }, 1000);
 
+    // ---- avatar overlay above the DOM iframes so people in front of a TV draw over it ----
+    const LAYER_AVATAR = 2;
+    const LAYER_DEPTH = 3;
+    let _ovRenderer = null;
+    let _ovDepthMat = null;
+    let _ovFailed = false;
+    let _ovLightsTagged = false;
+
+    function ensureOverlayRenderer(){
+      if(_ovRenderer || _ovFailed) return _ovRenderer;
+      try {
+        _ovRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        _ovRenderer.setClearColor(0x000000, 0);
+        _ovRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        _ovRenderer.setSize(window.innerWidth, window.innerHeight);
+        _ovRenderer.domElement.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:11;pointer-events:none;display:none;';
+        document.body.appendChild(_ovRenderer.domElement);
+        _ovDepthMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
+        window.addEventListener('resize', function(){
+          if(!_ovRenderer) return;
+          _ovRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+      } catch(e){
+        console.warn('Avatar overlay renderer unavailable:', e);
+        _ovFailed = true;
+      }
+      return _ovRenderer;
+    }
+
+    function updateAvatarOverlay(){
+      const anyVisible = cinemas.some(function(c){ return c.screen && c.screen.projVisible; });
+      if(!anyVisible){
+        if(_ovRenderer && _ovRenderer.domElement.style.display !== 'none'){
+          _ovRenderer.domElement.style.display = 'none';
+        }
+        return;
+      }
+      const r = ensureOverlayRenderer();
+      if(!r) return;
+      const sceneEl = document.querySelector('a-scene');
+      const cam = sceneEl && sceneEl.camera;
+      if(!sceneEl || !cam || !sceneEl.object3D) return;
+
+      // Tag lights so avatars stay lit in the overlay pass.
+      if(!_ovLightsTagged){
+        sceneEl.object3D.traverse(function(o){
+          if(o.isLight) o.layers.enable(LAYER_AVATAR);
+        });
+        _ovLightsTagged = true;
+      }
+
+      // Depth occluders: TV screens + house meshes (depth only, invisible in overlay).
+      cinemas.forEach(function(c){
+        if(c.screen && c.screen.el && c.screen.el.object3D){
+          c.screen.el.object3D.traverse(function(o){ if(o.isMesh) o.layers.enable(LAYER_DEPTH); });
+        }
+      });
+      if(_houseMeshes){
+        _houseMeshes.forEach(function(m){ m.layers.enable(LAYER_DEPTH); });
+      } else {
+        // Ensure house mesh list exists if screenOccluded hasn't run recently.
+        screenOccluded(screenGeometry(cinemas[0].screen) || { corners: [] }, cam, cinemas[0].screen);
+      }
+
+      // Remote avatars (skip local player).
+      document.querySelectorAll('.avatar').forEach(function(el){
+        if(el.closest('#player')) return;
+        if(!el.object3D) return;
+        el.object3D.traverse(function(o){
+          if(o.isMesh) o.layers.enable(LAYER_AVATAR);
+        });
+      });
+
+      const prevOverride = sceneEl.object3D.overrideMaterial;
+      const prevMask = cam.layers.mask;
+      const prevAutoClear = r.autoClear;
+
+      // Pass 1: invisible depth of screens/walls
+      sceneEl.object3D.overrideMaterial = _ovDepthMat;
+      cam.layers.set(LAYER_DEPTH);
+      r.autoClear = true;
+      r.render(sceneEl.object3D, cam);
+
+      // Pass 2: avatars, depth-tested against screens/walls
+      sceneEl.object3D.overrideMaterial = null;
+      cam.layers.set(LAYER_AVATAR);
+      r.autoClear = false;
+      r.render(sceneEl.object3D, cam);
+
+      sceneEl.object3D.overrideMaterial = prevOverride;
+      cam.layers.mask = prevMask;
+      r.autoClear = prevAutoClear;
+      r.domElement.style.display = 'block';
+    }
+
     // Keep the iframes glued to their screens from any angle/distance.
     (function projectionLoop(){
       try { cinemas.forEach(function(c){ updateProjection(c.screen); }); } catch(e){ /* scene not ready yet */ }
       try { updateProximityAudio(); } catch(e){ /* player not ready yet */ }
+      try { updateAvatarOverlay(); } catch(e){ /* avatars not ready yet */ }
       requestAnimationFrame(projectionLoop);
     })();
 
