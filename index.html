@@ -141,6 +141,21 @@
     }
     .hud .room { opacity: 0.85; font-size: 12px; }
     .hud .status { font-size: 12px; opacity: 0.85; }
+    #coord-debug {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 500;
+      background: rgba(0, 0, 0, 0.72);
+      color: #7fffd4;
+      font: 12px/1.6 monospace;
+      padding: 8px 10px;
+      border-radius: 8px;
+      pointer-events: none;
+      white-space: pre;
+      min-width: 240px;
+    }
+    #coord-debug.hidden { display: none; }
     #media-controls {
       position: fixed;
       top: 14px;
@@ -153,6 +168,8 @@
     }
     .media-buttons {
       display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 8px;
     }
     #camera-preview {
@@ -580,11 +597,15 @@
   <div class="status" id="hud-status">connecting…</div>
 </div>
 
+<!-- Debug coordinates overlay (toggle with Enter) -->
+<div id="coord-debug" class="hidden">DEBUG · coords loading…</div>
+
 <!-- Media controls: mic + video (video also toggles with Tab) -->
 <div id="media-controls" aria-label="Media controls">
   <div class="media-buttons">
     <button id="mic-toggle" class="media-btn off" type="button" aria-label="Enable microphone" aria-pressed="false">🎙️ Mic Off</button>
     <button id="camera-toggle" class="media-btn off" type="button" aria-label="Enable video" aria-pressed="false">📷 Video Off</button>
+    <button id="debug-toggle" class="media-btn off" type="button" aria-label="Toggle debug coordinates" aria-pressed="false">🧭 Debug (Enter)</button>
   </div>
   <video id="camera-preview" autoplay muted playsinline></video>
 </div>
@@ -2976,6 +2997,83 @@
       }
     }
   }, { passive: true });
+})();
+</script>
+
+<script>
+(function(){
+  'use strict';
+
+  // ---------- debug coordinates ----------
+  const overlay = document.getElementById('coord-debug');
+  const button = document.getElementById('debug-toggle');
+  let debugOn = false;
+
+  function fmt(n){ return (Math.round(n * 100) / 100).toFixed(2); }
+
+  function setDebug(on){
+    debugOn = !!on;
+    if(overlay) overlay.classList.toggle('hidden', !debugOn);
+    if(button){
+      button.classList.toggle('on', debugOn);
+      button.classList.toggle('off', !debugOn);
+      button.setAttribute('aria-pressed', String(debugOn));
+    }
+  }
+
+  function tick(){
+    if(debugOn && overlay){
+      const player = document.getElementById('player');
+      const obj = player && player.object3D;
+      if(obj){
+        const p = new THREE.Vector3();
+        obj.getWorldPosition(p);
+        const yaw = ((obj.rotation.y * 180 / Math.PI) % 360 + 360) % 360;
+        const cam = player.getObject3D && player.getObject3D('camera');
+        let facing = '(n/a)';
+        if(cam){
+          cam.updateMatrixWorld(true);
+          const dir = new THREE.Vector3();
+          cam.getWorldDirection(dir);
+          facing = fmt(dir.x) + ', ' + fmt(dir.z);
+        }
+        overlay.textContent =
+          'DEBUG · Enter to hide\n' +
+          'pos    x: ' + fmt(p.x) + '  y: ' + fmt(p.y) + '  z: ' + fmt(p.z) + '\n' +
+          'yaw    ' + fmt(yaw) + '°\n' +
+          'facing x: ' + facing;
+      } else {
+        overlay.textContent = 'DEBUG · Enter to hide\ncoords loading…';
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  if(button){
+    button.addEventListener('click', function(e){
+      e.preventDefault();
+      setDebug(!debugOn);
+    });
+  }
+
+  document.addEventListener('keydown', function(e){
+    if(e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if(e.key !== 'Enter' && e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
+    const active = document.activeElement;
+    if(active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' || active.isContentEditable)) return;
+    if(active && active.tagName === 'BUTTON' && active !== button) return;
+    // Prevent the debug button's own Enter-triggered click (would double-toggle).
+    e.preventDefault();
+    setDebug(!debugOn);
+  });
+
+  setDebug(false);
+  requestAnimationFrame(tick);
+
+  window.__ORA = window.__ORA || {};
+  window.__ORA.getDebug = function(){ return { enabled: debugOn }; };
+  window.__ORA.setDebug = setDebug;
 })();
 </script>
 
