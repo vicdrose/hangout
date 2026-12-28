@@ -1056,23 +1056,16 @@
     if(player){
       player.removeAttribute('look-controls');
       player.object3D.rotation.order = 'YXZ';
+      player.setAttribute('data-touch-look', '');
+      window.dispatchEvent(new CustomEvent('hangout-touch-look-ready'));
     }
     document.body.style.touchAction = 'none';
     document.documentElement.style.touchAction = 'none';
-    let yaw = player ? player.object3D.rotation.y : 0;
-    let pitch = player ? player.object3D.rotation.x : 0;
     const PITCH_MAX = 1.35;
     const LOOK_SENS = 0.0045;
     let lookId = null;
     let lookLastX = 0, lookLastY = 0, lookStartX = 0, lookStartY = 0;
     let lookMoved = false;
-
-    function updateLook(){
-      if(!player) return;
-      const r = player.object3D.rotation;
-      r.order = 'YXZ';
-      r.set(pitch, yaw, 0);
-    }
 
     document.addEventListener('pointerdown', (e) => {
       if(e.pointerType !== 'touch' || lookId !== null) return;
@@ -1091,9 +1084,13 @@
       lookLastX = e.clientX;
       lookLastY = e.clientY;
       if(Math.hypot(e.clientX - lookStartX, e.clientY - lookStartY) > 6) lookMoved = true;
-      yaw -= dx * LOOK_SENS;
-      pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch - dy * LOOK_SENS));
-      updateLook();
+      if(player){
+        const r = player.object3D.rotation;
+        r.order = 'YXZ';
+        const nextYaw = r.y - dx * LOOK_SENS;
+        const nextPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, r.x - dy * LOOK_SENS));
+        r.set(nextPitch, nextYaw, 0, 'YXZ');
+      }
       e.preventDefault();
     }, true);
     const endLook = (e) => {
@@ -3345,34 +3342,59 @@
 
 <script>
 (function(){
-  // Apply spawn yaw/pitch to look-controls' internal yaw/pitch objects.
-  // look-controls starts from 0 and overwrites object3D.rotation each frame.
+  // Apply spawn yaw/pitch strictly ONCE, driven by events (no polling/rAF loops).
+  // Desktop: look-controls initializes late (on scene init), so hook componentinitialized
+  // which fires synchronously before any user input is processed.
+  // Mobile: touch-look removes look-controls and drives object3D.rotation directly;
+  // it announces itself via hangout-touch-look-ready.
   const SPAWN_YAW_DEG = 274.92;
   const SPAWN_PITCH_DEG = 0;
-  let done = false;
-  function applySpawnRotation(){
-    const p = document.getElementById('player');
-    if(!p || !p.object3D) return;
-    const pitch = SPAWN_PITCH_DEG * Math.PI / 180;
-    const yaw = SPAWN_YAW_DEG * Math.PI / 180;
+  const yaw = SPAWN_YAW_DEG * Math.PI / 180;
+  const pitch = SPAWN_PITCH_DEG * Math.PI / 180;
+  const p = document.getElementById('player');
+  let applied = false;
+
+  function cleanup(){
+    if(p) p.removeEventListener('componentinitialized', onComponentInit);
+    window.removeEventListener('hangout-touch-look-ready', onTouchLookReady);
+  }
+
+  function applySpawnViewOnce(){
+    if(applied || !p || !p.object3D) return applied;
     const lc = p.components && p.components['look-controls'];
     if(lc && lc.yawObject && lc.pitchObject){
       lc.yawObject.rotation.y = yaw;
       lc.pitchObject.rotation.x = pitch;
-      done = true;
+      p.object3D.rotation.order = 'YXZ';
+      p.object3D.rotation.set(pitch, yaw, 0, 'YXZ');
+      applied = true;
+      cleanup();
+      return true;
     }
-    p.object3D.rotation.order = 'YXZ';
-    p.object3D.rotation.set(pitch, yaw, 0, 'YXZ');
+    if(p.hasAttribute('data-touch-look')){
+      p.object3D.rotation.order = 'YXZ';
+      p.object3D.rotation.set(pitch, yaw, 0, 'YXZ');
+      applied = true;
+      cleanup();
+      return true;
+    }
+    return false;
   }
-  function tick(){
-    applySpawnRotation();
-    if(!done) requestAnimationFrame(tick);
+
+  function onComponentInit(e){
+    if(applied) return cleanup();
+    if(e.detail && e.detail.name && e.detail.name !== 'look-controls') return;
+    applySpawnViewOnce();
   }
-  requestAnimationFrame(tick);
-  const scene = document.querySelector('a-scene');
-  if(scene) scene.addEventListener('loaded', applySpawnRotation, { once: true });
-  setTimeout(applySpawnRotation, 300);
-  setTimeout(applySpawnRotation, 1000);
+
+  function onTouchLookReady(){
+    applySpawnViewOnce();
+  }
+
+  if(!applySpawnViewOnce() && p){
+    p.addEventListener('componentinitialized', onComponentInit);
+    window.addEventListener('hangout-touch-look-ready', onTouchLookReady);
+  }
 })();
 </script>
 
