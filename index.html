@@ -3344,6 +3344,39 @@
 </script>
 
 <script>
+(function(){
+  // Apply spawn yaw/pitch to look-controls' internal yaw/pitch objects.
+  // look-controls starts from 0 and overwrites object3D.rotation each frame.
+  const SPAWN_YAW_DEG = 274.92;
+  const SPAWN_PITCH_DEG = 0;
+  let done = false;
+  function applySpawnRotation(){
+    const p = document.getElementById('player');
+    if(!p || !p.object3D) return;
+    const pitch = SPAWN_PITCH_DEG * Math.PI / 180;
+    const yaw = SPAWN_YAW_DEG * Math.PI / 180;
+    const lc = p.components && p.components['look-controls'];
+    if(lc && lc.yawObject && lc.pitchObject){
+      lc.yawObject.rotation.y = yaw;
+      lc.pitchObject.rotation.x = pitch;
+      done = true;
+    }
+    p.object3D.rotation.order = 'YXZ';
+    p.object3D.rotation.set(pitch, yaw, 0, 'YXZ');
+  }
+  function tick(){
+    applySpawnRotation();
+    if(!done) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  const scene = document.querySelector('a-scene');
+  if(scene) scene.addEventListener('loaded', applySpawnRotation, { once: true });
+  setTimeout(applySpawnRotation, 300);
+  setTimeout(applySpawnRotation, 1000);
+})();
+</script>
+
+<script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('./sw.js').catch(function (err) {
