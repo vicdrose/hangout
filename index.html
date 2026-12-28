@@ -241,14 +241,14 @@
     .joy.active { display: block; }
 
     /* ---------- shared cinema (YouTube projected onto the in-world screen) ---------- */
-    #cinema-3d {
+    #cinema-3d, #cinema-3d-2 {
       position: fixed;
       inset: 0;
       z-index: 10;               /* above the WebGL canvas, below HUD / controls */
       overflow: hidden;
       pointer-events: none;
     }
-    #cinema-proj {
+    #cinema-proj, #cinema-proj-2 {
       position: absolute;
       top: 0;
       left: 0;
@@ -260,9 +260,11 @@
       opacity: 0;
       will-change: transform;
     }
-    #cinema-proj.visible { opacity: 1; }
+    #cinema-proj.visible, #cinema-proj-2.visible { opacity: 1; }
     #cinema-proj iframe,
-    #cinema-proj #yt-player {
+    #cinema-proj #yt-player,
+    #cinema-proj-2 iframe,
+    #cinema-proj-2 #yt-player-2 {
       position: absolute;
       inset: 0;
       width: 100% !important;
@@ -441,6 +443,18 @@
     <a-entity light="type:point; intensity:0.5; distance:16; color:#b9a6ff" position="0 3.2 4"></a-entity>
   </a-entity>
 
+  <!-- ============ SECOND SHARED CINEMA ============ -->
+  <!-- Yaw 142.37°: screen front (+Z) faces (0.61, -0.79); bottom rests on ground floor y≈0.605, scaled 0.7 to clear ceiling y≈3.81. -->
+  <a-entity id="cinema2" position="1.5 -0.11 -62.32" rotation="0 142.37 0" scale="0.7 0.7 0.7">
+    <a-box width="7.0" height="4.2" depth="0.28" position="0 3.2 0"
+           material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
+    <a-plane width="7.15" height="4.35" position="0 3.2 0.12"
+             material="color:#7f5bff; transparent:true; opacity:0.18; shader:flat"></a-plane>
+    <a-plane id="cinema2-screen" class="cinema-hit" width="6.5" height="3.66" position="0 3.2 0.16"
+             material="color:#05050a; shader:flat"></a-plane>
+    <a-entity light="type:point; intensity:0.5; distance:16; color:#b9a6ff" position="0 3.2 4"></a-entity>
+  </a-entity>
+
   <!-- ============ GROUP ORACLE ============ -->
   <!-- Front (+Z) faces (-0.83, -0.53) at yaw 240.33°; scaled 0.75 to clear ceiling. -->
   <a-entity id="oracle" position="18.45 0.81 -48.5" rotation="0 240.33 0" scale="0.75 0.75 0.75">
@@ -592,10 +606,15 @@
   <video id="camera-preview" autoplay muted playsinline></video>
 </div>
 
-<!-- In-world cinema: the YouTube iframe is projected onto the 3D screen -->
+<!-- In-world cinemas: the YouTube iframes are projected onto the 3D screens -->
 <div id="cinema-3d" aria-hidden="true">
   <div id="cinema-proj">
     <div id="yt-player"></div>
+  </div>
+</div>
+<div id="cinema-3d-2" aria-hidden="true">
+  <div id="cinema-proj-2">
+    <div id="yt-player-2"></div>
   </div>
 </div>
 
@@ -1127,7 +1146,10 @@
     let controlsOpen = false;
     let ytPlayer = null;
     let ytPlayerReady = false;
+    let ytPlayer2 = null;
+    let ytPlayer2Ready = false;
     let loadedVideoId = '';
+    let loadedVideoId2 = '';
     let ytApplying = false;
     let ytSuppressTimer = null;
     let ytApiQueued = false;
@@ -1143,10 +1165,16 @@
     let userMuted = false;
     let _audioAt = -1;
     let _lastVolume = -1;
+    let _lastVolume2 = -1;
+    let _muted1 = null;
+    let _muted2 = null;
     let _distance = Infinity;
+    let _distance2 = Infinity;
 
     const projLayer = document.getElementById('cinema-3d');
     const proj = document.getElementById('cinema-proj');
+    const projLayer2 = document.getElementById('cinema-3d-2');
+    const proj2 = document.getElementById('cinema-proj-2');
     const ui = document.getElementById('cinema-ui');
     const syncChip = document.getElementById('cinema-sync');
     const playBtn = document.getElementById('cinema-play');
@@ -1154,6 +1182,7 @@
     const muteBtn = document.getElementById('cinema-mute');
     const urlInput = document.getElementById('cinema-url');
     const screenEl = document.getElementById('cinema-screen');
+    const screenEl2 = document.getElementById('cinema2-screen');
 
     // Projection scratch objects.
     const _pv = new THREE.Vector4();
@@ -1162,10 +1191,10 @@
     const _pnormal = new THREE.Vector3();
     const _pray = new THREE.Raycaster();
     let _houseMeshes = null;
-    let _occAt = -1;
-    let _occVisible = true;
-    let _projVisible = false;
-    let _projPts = null;
+    const screens = [
+      { el: screenEl,  proj: proj,  layer: projLayer,  occAt: -1, occVisible: true, projVisible: false, pts: null },
+      { el: screenEl2, proj: proj2, layer: projLayer2, occAt: -1, occVisible: true, projVisible: false, pts: null }
+    ];
 
     function tryParseCinema(data){
       if(typeof data === 'string'){
@@ -1248,12 +1277,20 @@
     function fallbackIframe(){
       if(ytFallback || ytPlayer) return;
       ytFallback = true;
-      const host = document.getElementById('yt-player');
-      if(!host) return;
-      host.innerHTML = '<iframe src="https://www.youtube.com/embed/' + encodeURIComponent(shared.videoId) +
-        '?rel=0&playsinline=1&controls=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
-      if(projLayer) projLayer.classList.add('ready');
+      const base = 'https://www.youtube.com/embed/' + encodeURIComponent(shared.videoId) +
+        '?rel=0&playsinline=1&controls=0';
+      [['yt-player', ''], ['yt-player-2', '&mute=1']].forEach(function(pair){
+        const host = document.getElementById(pair[0]);
+        if(host) host.innerHTML = '<iframe src="' + base + pair[1] +
+          '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+      });
+      screens.forEach(function(s){ if(s.layer) s.layer.classList.add('ready'); });
       setChip('embed');
+    }
+
+    function ensurePlayers(){
+      createPlayer();
+      createPlayer2();
     }
 
     function createPlayer(){
@@ -1290,6 +1327,43 @@
           },
           onStateChange: onPlayerState,
           onError: function(){ setChip('video unavailable'); }
+        }
+      });
+    }
+
+    function createPlayer2(){
+      if(ytFallback || ytPlayer2) return;
+      const host = document.getElementById('yt-player-2');
+      if(!host || !window.YT || !window.YT.Player) return;
+      const vars = {
+        rel: 0,
+        playsinline: 1,
+        modestbranding: 1,
+        controls: 0,
+        fs: 0,
+        disablekb: 1,
+        iv_load_policy: 3,
+        cc_load_policy: 0,
+        enablejsapi: 1
+      };
+      if(location.protocol === 'http:' || location.protocol === 'https:'){
+        vars.origin = location.origin;
+      }
+      ytPlayer2 = new YT.Player('yt-player-2', {
+        width: '100%',
+        height: '100%',
+        videoId: shared.videoId,
+        playerVars: vars,
+        events: {
+          onReady: function(){
+            ytPlayer2Ready = true;
+            loadedVideoId2 = shared.videoId;
+            if(projLayer2) projLayer2.classList.add('ready');
+            applySharedToPlayer2();
+            updateProximityAudio(true);
+          },
+          // The primary player is authoritative for shared state.
+          onStateChange: function(){}
         }
       });
     }
@@ -1341,6 +1415,24 @@
       setTimeout(checkPlayback, 1200);
       syncMusic();
       if(shared.playing) scheduleAutoHide(9000);
+      applySharedToPlayer2();
+    }
+
+    // Mirror the shared film onto the second screen (no state broadcasts).
+    function applySharedToPlayer2(){
+      if(!ytPlayer2Ready || !ytPlayer2) return;
+      const t = expectedTime();
+      try {
+        if(shared.videoId !== loadedVideoId2){
+          loadedVideoId2 = shared.videoId;
+          if(shared.playing) ytPlayer2.loadVideoById(shared.videoId, t);
+          else ytPlayer2.cueVideoById(shared.videoId, t);
+        } else {
+          if(Math.abs((ytPlayer2.getCurrentTime() || 0) - t) > DRIFT_FIX) ytPlayer2.seekTo(t, true);
+          if(shared.playing) ytPlayer2.playVideo();
+          else ytPlayer2.pauseVideo();
+        }
+      } catch(e){ /* player may not be fully ready */ }
     }
 
     function onPlayerState(event){
@@ -1385,6 +1477,7 @@
       broadcastState();
       syncMusic();
       checkPlayback();
+      applySharedToPlayer2();
       if(shared.playing) scheduleAutoHide(9000);
     }
 
@@ -1454,7 +1547,7 @@
       renderLoop();
 
       if(ytPlayerReady) applySharedToPlayer();
-      else withYT(createPlayer);
+      else { withYT(ensurePlayers); applySharedToPlayer2(); }
       syncMusic();
       checkPlayback();
     }
@@ -1486,8 +1579,9 @@
         ui.setAttribute('aria-hidden', 'false');
       }
       setChip('synced');
-      withYT(createPlayer);
+      withYT(ensurePlayers);
       if(ytPlayerReady) applySharedToPlayer();
+      else applySharedToPlayer2();
       if(performance.now() - lastRequestAt > 4000){
         lastRequestAt = performance.now();
         requestState();
@@ -1563,7 +1657,7 @@
     }
 
     function updateProximityAudio(force){
-      if(!ytPlayerReady || !ytPlayer || ytFallback) return;
+      if((!ytPlayerReady || !ytPlayer || ytFallback) && (!ytPlayer2Ready || !ytPlayer2)) return;
       const now = performance.now();
       if(!force && now - _audioAt < 200) return;
       _audioAt = now;
@@ -1572,17 +1666,41 @@
       if(!cam) return;
       cam.updateMatrixWorld();
       cam.getWorldPosition(_pcam);
-      if(screenEl && screenEl.object3D){
-        screenEl.object3D.updateWorldMatrix(true, false);
-        _pcenter.setFromMatrixPosition(screenEl.object3D.matrixWorld);
-      } else {
-        _pcenter.set(7, 3.2, -54);
+      const dists = [Infinity, Infinity];
+      screens.forEach(function(s, i){
+        if(s.el && s.el.object3D){
+          s.el.object3D.updateWorldMatrix(true, false);
+          _pcenter.setFromMatrixPosition(s.el.object3D.matrixWorld);
+          dists[i] = _pcam.distanceTo(_pcenter);
+        }
+      });
+      _distance = dists[0];
+      _distance2 = dists[1];
+      // Only the nearer screen plays audio; the other player is muted (which
+      // also keeps it allowed to autoplay under browser policies).
+      const near = dists[0] <= dists[1] ? 0 : 1;
+      const mute1 = userMuted || near !== 0;
+      const mute2 = userMuted || near !== 1;
+      const vol1 = mute1 ? 0 : volumeForDistance(dists[0]);
+      const vol2 = mute2 ? 0 : volumeForDistance(dists[1]);
+      function applyVolume(player, vol, muted, lastVol, lastMuted){
+        if(!player) return { vol: lastVol, muted: lastMuted };
+        if(force || Math.abs(vol - lastVol) >= 2 || muted !== lastMuted){
+          try {
+            player.setVolume(vol);
+            if(muted) player.mute(); else player.unMute();
+          } catch(e){}
+          return { vol: vol, muted: muted };
+        }
+        return { vol: lastVol, muted: lastMuted };
       }
-      _distance = _pcam.distanceTo(_pcenter);
-      const vol = userMuted ? 0 : volumeForDistance(_distance);
-      if(force || Math.abs(vol - _lastVolume) >= 2){
-        try { ytPlayer.setVolume(vol); } catch(e){}
-        _lastVolume = vol;
+      if(ytPlayerReady && ytPlayer && !ytFallback){
+        const r = applyVolume(ytPlayer, vol1, mute1, _lastVolume, _muted1);
+        _lastVolume = r.vol; _muted1 = r.muted;
+      }
+      if(ytPlayer2Ready && ytPlayer2){
+        const r = applyVolume(ytPlayer2, vol2, mute2, _lastVolume2, _muted2);
+        _lastVolume2 = r.vol; _muted2 = r.muted;
       }
     }
 
@@ -1606,17 +1724,18 @@
       if(urlInput) urlInput.value = '';
       setChip('synced');
       broadcastState();
-      withYT(createPlayer);
+      withYT(ensurePlayers);
       if(ytPlayerReady) applySharedToPlayer();
+      else applySharedToPlayer2();
       syncMusic();
       scheduleAutoHide(9000);
     }
 
-    // ---- project the iframe onto the in-world screen ----
-    function screenGeometry(){
-      if(!screenEl || !screenEl.object3D) return null;
-      screenEl.object3D.updateWorldMatrix(true, false);
-      const m = screenEl.object3D.matrixWorld;
+    // ---- project each iframe onto its in-world screen ----
+    function screenGeometry(s){
+      if(!s.el || !s.el.object3D) return null;
+      s.el.object3D.updateWorldMatrix(true, false);
+      const m = s.el.object3D.matrixWorld;
       return {
         matrix: m,
         corners: [
@@ -1656,10 +1775,10 @@
       return { a: a, b: b, c: c, d: d, e: e, f: f, g: g, h: h };
     }
 
-    function screenOccluded(geom, cam){
+    function screenOccluded(geom, cam, s){
       const now = performance.now();
-      if(now - _occAt < 250) return !_occVisible;
-      _occAt = now;
+      if(now - s.occAt < 250) return !s.occVisible;
+      s.occAt = now;
 
       if(!_houseMeshes){
         _houseMeshes = [];
@@ -1682,22 +1801,23 @@
         _pray.far = Math.max(0.1, dist - 0.2);
         if(_pray.intersectObjects(_houseMeshes, false).length) blocked++;
       }
-      _occVisible = blocked < 3;
-      return !_occVisible;
+      s.occVisible = blocked < 3;
+      return !s.occVisible;
     }
 
-    function setProjVisible(v){
-      if(v === _projVisible) return;
-      _projVisible = v;
-      if(proj) proj.classList.toggle('visible', v);
+    function setProjVisible(s, v){
+      if(v === s.projVisible) return;
+      s.projVisible = v;
+      if(s.proj) s.proj.classList.toggle('visible', v);
     }
 
-    function updateProjection(){
-      if((!ytPlayerReady && !ytFallback) || !proj) return;
+    function updateProjection(s){
+      const ready = (s === screens[0]) ? (ytPlayerReady || ytFallback) : (ytPlayer2Ready || ytFallback);
+      if(!ready || !s.proj) return;
       const sceneEl = document.querySelector('a-scene');
       const cam = sceneEl && sceneEl.camera;
       if(!cam) return;
-      const geom = screenGeometry();
+      const geom = screenGeometry(s);
       if(!geom) return;
 
       cam.updateMatrixWorld();
@@ -1705,7 +1825,7 @@
       _pcenter.setFromMatrixPosition(geom.matrix);
       _pnormal.set(0, 0, 1).transformDirection(geom.matrix);
       if(_pcam.clone().sub(_pcenter).dot(_pnormal) <= 0.12){
-        setProjVisible(false);
+        setProjVisible(s, false);
         return;
       }
 
@@ -1715,26 +1835,26 @@
       for(let i = 0; i < 4; i++){
         const c = geom.corners[i];
         _pv.set(c.x, c.y, c.z, 1).applyMatrix4(vp);
-        if(_pv.w <= 0.05){ setProjVisible(false); return; }
+        if(_pv.w <= 0.05){ setProjVisible(s, false); return; }
         pts.push({
           x: (_pv.x / _pv.w * 0.5 + 0.5) * vw,
           y: (-_pv.y / _pv.w * 0.5 + 0.5) * vh
         });
       }
-      _projPts = pts;
+      s.pts = pts;
 
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       pts.forEach(function(p){
         minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
         minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
       });
-      if(maxX < 0 || minX > vw || maxY < 0 || minY > vh){ setProjVisible(false); return; }
+      if(maxX < 0 || minX > vw || maxY < 0 || minY > vh){ setProjVisible(s, false); return; }
 
       const area = Math.abs((pts[1].x - pts[0].x) * (pts[3].y - pts[0].y) -
                             (pts[3].x - pts[0].x) * (pts[1].y - pts[0].y));
-      if(area < 400){ setProjVisible(false); return; }
+      if(area < 400){ setProjVisible(s, false); return; }
 
-      if(screenOccluded(geom, cam)){ setProjVisible(false); return; }
+      if(screenOccluded(geom, cam, s)){ setProjVisible(s, false); return; }
 
       const H = homography(pts);
       const A = H.a / PROJ_W, B = H.b / PROJ_H, C = H.c;
@@ -1742,8 +1862,8 @@
       const G = H.g / PROJ_W, I = H.h / PROJ_H;
       const m = [A, D, 0, G, B, E, 0, I, 0, 0, 1, 0, C, F, 0, 1]
         .map(function(v){ return Math.round(v * 1e6) / 1e6; }).join(',');
-      proj.style.transform = 'matrix3d(' + m + ')';
-      setProjVisible(true);
+      s.proj.style.transform = 'matrix3d(' + m + ')';
+      setProjVisible(s, true);
     }
 
     // ---- wiring ----
@@ -1764,8 +1884,10 @@
     document.addEventListener('keydown', function(e){
       if(e.key === 'Escape' && controlsOpen) closeCinema();
     });
-    const cinemaEl = document.getElementById('cinema');
-    if(cinemaEl) cinemaEl.addEventListener('click', openCinema);
+    ['cinema', 'cinema2'].forEach(function(id){
+      const el = document.getElementById(id);
+      if(el) el.addEventListener('click', openCinema);
+    });
     window.addEventListener('onYouTubeIframeAPIReady', apiReady);
     // The API calls this global directly.
     window.onYouTubeIframeAPIReady = apiReady;
@@ -1813,11 +1935,20 @@
         ytSuppressTimer = setTimeout(function(){ ytApplying = false; }, 700);
       }
       checkPlayback();
+
+      if(ytPlayer2Ready && ytPlayer2 && shared.playing){
+        try {
+          if(loadedVideoId2 === shared.videoId &&
+             Math.abs((ytPlayer2.getCurrentTime() || 0) - expected) > DRIFT_FIX){
+            ytPlayer2.seekTo(expected, true);
+          }
+        } catch(e){ /* secondary not ready */ }
+      }
     }, 1000);
 
-    // Keep the iframe glued to the screen from any angle/distance.
+    // Keep the iframes glued to their screens from any angle/distance.
     (function projectionLoop(){
-      try { updateProjection(); } catch(e){ /* scene not ready yet */ }
+      try { screens.forEach(updateProjection); } catch(e){ /* scene not ready yet */ }
       try { updateProximityAudio(); } catch(e){ /* player not ready yet */ }
       requestAnimationFrame(projectionLoop);
     })();
@@ -1834,7 +1965,7 @@
     })();
 
     // Start the player early so the screen shows the film instead of a blank panel.
-    setTimeout(function(){ withYT(createPlayer); }, 1200);
+    setTimeout(function(){ withYT(ensurePlayers); }, 1200);
 
     // Pull the room's current film on arrival. The remote stays hidden — this
     // only keeps the wall in sync for people who join while a film is playing.
@@ -1858,28 +1989,33 @@
         time: +expectedTime().toFixed(2),
         open: controlsOpen,
         playerReady: ytPlayerReady,
+        player2Ready: ytPlayer2Ready,
         fallback: ytFallback,
-        projected: _projVisible,
+        projected: screens[0].projVisible,
         volume: _lastVolume
       };
     };
     window.__ORA.getCinemaAudio = function(){
       return {
         distance: isFinite(_distance) ? +_distance.toFixed(2) : null,
+        distance2: isFinite(_distance2) ? +_distance2.toFixed(2) : null,
         volume: _lastVolume,
+        volume2: _lastVolume2,
         userMuted: userMuted,
         fullWithin: AUDIO_NEAR,
         silentBeyond: AUDIO_FAR
       };
     };
-    window.__ORA.getCinemaProjection = function(){
+    function projInfo(s){
       return {
-        visible: _projVisible,
-        ready: !!(projLayer && projLayer.classList.contains('ready')),
-        transform: proj ? proj.style.transform : '',
-        corners: _projPts ? _projPts.map(function(p){ return { x: +p.x.toFixed(1), y: +p.y.toFixed(1) }; }) : null
+        visible: s.projVisible,
+        ready: !!(s.layer && s.layer.classList.contains('ready')),
+        transform: s.proj ? s.proj.style.transform : '',
+        corners: s.pts ? s.pts.map(function(p){ return { x: +p.x.toFixed(1), y: +p.y.toFixed(1) }; }) : null
       };
-    };
+    }
+    window.__ORA.getCinemaProjection = function(){ return projInfo(screens[0]); };
+    window.__ORA.getCinemaProjection2 = function(){ return projInfo(screens[1]); };
     window.__ORA.openCinema = openCinema;
     window.__ORA.closeCinema = closeCinema;
     window.__ORA.toggleCinema = toggleCinemaControls;
