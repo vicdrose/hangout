@@ -572,7 +572,7 @@
       id="player"
       networked="template:#avatar-template; attachTemplateToLocal:false;"
       camera
-      position="-13 5.66 -71.23"
+      position="-13 6.5 -71.23"
       rotation="0 218.16 0"
       wasd-controls
       look-controls>
@@ -2202,6 +2202,9 @@
         this.lastGood = new THREE.Vector3();
         this.collidables = [];
         this.jumpQueued = false;
+        this.hasHouseMesh = false;
+        this.holdingSpawn = true;
+        this.holdUntil = performance.now() + 6000;
         this._onKeyDown = this._onKeyDown.bind(this);
         this._onJumpEvent = () => { this.jumpQueued = true; };
         this._refreshCollidables = this._refreshCollidables.bind(this);
@@ -2239,9 +2242,12 @@
           if(mesh) list.push(mesh);
         });
         // House GLB meshes
+        const self = this;
         scene.querySelectorAll('[gltf-model]').forEach(function(ent){
           const obj = ent.getObject3D('mesh');
-          if(obj) obj.traverse(function(n){ if(n.isMesh) list.push(n); });
+          if(obj){
+            obj.traverse(function(n){ if(n.isMesh){ list.push(n); self.hasHouseMesh = true; } });
+          }
         });
         // Any explicit collidable
         scene.querySelectorAll('.collidable').forEach(function(ent){
@@ -2328,11 +2334,22 @@
         if(this.collidables.length === 0) this._refreshCollidables();
 
         // If world not ready yet, don't fall through unloaded ground.
-        if(this.collidables.length === 0){
+        if(this.collidables.length === 0 || (this.holdingSpawn && !this.hasHouseMesh && performance.now() < this.holdUntil)){
           this.velY = 0;
           this.onGround = true;
           this.lastGood.copy(pos);
           return;
+        }
+        if(this.holdingSpawn){
+          const support = this._groundHeightAt(pos.x, pos.y, pos.z, 1.5);
+          if(support !== null || performance.now() > this.holdUntil){
+            this.holdingSpawn = false;
+          } else {
+            this.velY = 0;
+            this.onGround = true;
+            this.lastGood.copy(pos);
+            return;
+          }
         }
 
         // Gamepad jump (A button = 0 on standard mapping)
@@ -2403,7 +2420,7 @@
           // No ground found at all; keep falling but recover.
           this.onGround = false;
           if(pos.y < -10){
-            pos.y = 5.66;
+            pos.y = 6.5;
             this.velY = 0;
             pos.x = -13; pos.z = -71.23;
             this.onGround = true;
