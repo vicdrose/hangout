@@ -438,7 +438,7 @@
       box-shadow: 0 14px 60px rgba(0,0,0,0.7);
       border: 1px solid rgba(127,255,212,0.28);
     }
-    body.arcade-playing #arcade-frame { pointer-events: auto !important; }
+    body.arcade-playing #arcade-frame { pointer-events: auto !important; visibility: visible !important; }
 
     body.arcade-active .joy { display: none !important; }
     body.arcade-active #cinema-ui, body.arcade-active #cinema-ui-2 { display: none !important; }
@@ -699,8 +699,9 @@
   </a-entity>
 
   <!-- ============ ARCADE SCREEN ============ -->
-  <!-- Flush on the atrium wall (plane d = -53.595, ceiling y=3.805, floor y=0.61); visible right from spawn. -->
-  <a-entity id="arcade" position="-6.238 0 -69.624" rotation="0 325 0">
+  <!-- Flush on the diagonal first-floor wall near the crystal cards (interior normal (-0.81,-0.59),
+       yaw 234.05°; wall outward angle ≈54.05°). Floor y=0.61, ceiling y=3.81; screen center ≈(11.58,2.12,-38.39). -->
+  <a-entity id="arcade" position="11.71 0 -38.30" rotation="0 234.05 0">
     <a-box class="arcade-hit" width="4.8" height="2.86" depth="0.28" position="0 2.12 0"
            material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
     <a-plane class="arcade-hit" width="4.62" height="2.67" position="0 2.12 0.15"
@@ -921,7 +922,7 @@
   <div id="arcade-proj">
     <iframe id="arcade-frame"
             src="https://www.retrogames.cc/embed/17236-sonic-the-hedgehog-2-world-rev-a.html"
-            allow="autoplay; fullscreen; gamepad"
+            allow="autoplay; fullscreen; gamepad; media-playback-while-not-visible 'none'"
             allowfullscreen
             webkitallowfullscreen="true"
             mozallowfullscreen="true"
@@ -3977,6 +3978,12 @@
   var PROJ_W = 1280, PROJ_H = 720;
   var SCR_W = 4.44, SCR_H = 2.5;
   var NAF_TYPE = 'arcade-game';
+  // Proximity audio: cross-origin emulator audio can't be volume-faded directly,
+  // so gate the iframe's rendering (Chromium's media-playback-while-not-visible
+  // policy interrupts Web Audio + media inside the hidden iframe without unloading
+  // the game). Hysteresis avoids flicker at the boundary.
+  var AUDIO_NEAR = 7;                  // audible within 7 m of the screen
+  var AUDIO_FAR = 9;                   // muted at 9 m and beyond
 
   var pickerOpen = false;
   var playing = false;
@@ -4266,6 +4273,7 @@
       }
     }
     if(!playing && !pickerOpen) updateWallProjection(true);
+    updateProximityAudio(true);
   }
 
   // ---- layout: Play mode vs Wall mode ----
@@ -4455,6 +4463,40 @@
     setWallVisible(true);
   }
 
+  // ---- proximity audio for game sound ----
+  var _audioAt = 0;
+  var _audioOn = true;
+  function updateProximityAudio(force){
+    var now = performance.now();
+    if(!force && now - _audioAt < 200) return;
+    _audioAt = now;
+
+    var audible;
+    if(playing){
+      audible = true; // full sound while focused in Play mode
+    } else {
+      var sceneEl = document.querySelector('a-scene');
+      var cam = sceneEl && sceneEl.camera;
+      if(!cam || !screenEl || !screenEl.object3D){
+        audible = false;
+      } else {
+        ensureThreeTemps();
+        cam.updateMatrixWorld();
+        cam.getWorldPosition(_pcam);
+        screenEl.object3D.updateWorldMatrix(true, false);
+        _pcenter.setFromMatrixPosition(screenEl.object3D.matrixWorld);
+        var d = _pcam.distanceTo(_pcenter);
+        audible = _audioOn ? (d < AUDIO_FAR) : (d <= AUDIO_NEAR);
+        // Only play when the wall screen is actually visible (facing, in front,
+        // and unobstructed) so sound never leaks through walls.
+        if(audible && !window.__hangoutArcadeWallVisible) audible = false;
+      }
+    }
+    if(audible === _audioOn && !force) return;
+    _audioOn = audible;
+    if(frame) frame.style.visibility = audible ? 'visible' : 'hidden';
+  }
+
   // ---- wiring ----
   if(hudBtn) hudBtn.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); openPicker(); });
   if(arcadeEnt) arcadeEnt.addEventListener('click', function(e){
@@ -4542,7 +4584,7 @@
   }, true);
 
   (function loop(){
-    try { updateWallProjection(false); } catch(e){}
+    try { updateWallProjection(false); updateProximityAudio(false); } catch(e){}
     requestAnimationFrame(loop);
   })();
 
@@ -4593,6 +4635,7 @@
         controlsPaused: controlsPaused, url: frame.getAttribute('src'),
         currentTitle: current.title, currentTs: currentTs,
         wallVisible: !!window.__hangoutArcadeWallVisible,
+        audioAudible: !!_audioOn,
         transform: proj ? proj.style.transform : ''
       };
     }
