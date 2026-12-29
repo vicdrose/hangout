@@ -1655,7 +1655,7 @@
           el: document.getElementById(cfg.screenId),
           proj: document.getElementById(cfg.projId),
           layer: document.getElementById(cfg.layerId),
-          occAt: -1, occVisible: true, projVisible: false, pts: null,
+          occAt: -1, occVisible: false, projVisible: false, pts: null,
           cinema: null
         },
         shared: { videoId: cfg.defaultVideo, playing: false, time: 0, anchor: performance.now(), by: null, loop: false },
@@ -2236,28 +2236,40 @@
       if(now - s.occAt < 250) return !s.occVisible;
       s.occAt = now;
 
-      if(!_houseMeshes){
-        _houseMeshes = [];
-        document.querySelectorAll('a-entity[gltf-model]').forEach(function(el){
-          if((el.getAttribute('gltf-model') || '').indexOf('Luxury_House') >= 0){
-            el.object3D.traverse(function(o){ if(o.isMesh && o.geometry) _houseMeshes.push(o); });
-          }
-        });
+      const sceneEl = document.querySelector('a-scene');
+      if(sceneEl && sceneEl.object3D) sceneEl.object3D.updateMatrixWorld(true);
+
+      // Use house/environment meshes as occluders. The old cinema code cached the
+      // house mesh list once with no retry; when the arcade was added, that race
+      // could poison the cache empty and make TV DOM overlays show through walls
+      // forever. Refresh with retry, and fail closed until the HOUSE geometry is ready.
+      const houseMeshes = refreshHouseMeshes();
+      const houseReady = !!(houseMeshes && houseMeshes.length && houseMeshes._hasHouse);
+      if(!houseReady){
+        s.occVisible = false;
+        s._occDebug = { blocked: -1, targets: 0, meshes: (houseMeshes||[]).length, hits: 0, houseReady: false };
+        return true;
       }
-      if(!_houseMeshes.length) return false;
 
       cam.getWorldPosition(_pcam);
       const targets = geom.corners.concat([_pcenter.setFromMatrixPosition(geom.matrix)]);
       let blocked = 0;
+      let totalHits = 0;
       for(let i = 0; i < targets.length; i++){
         const dir = targets[i].clone().sub(_pcam);
         const dist = dir.length();
         if(dist < 0.3) continue;
         _pray.set(_pcam, dir.normalize());
         _pray.far = Math.max(0.1, dist - 0.2);
-        if(_pray.intersectObjects(_houseMeshes, false).length) blocked++;
+        const hits = _pray.intersectObjects(houseMeshes, false);
+        if(hits.length){
+          blocked++;
+          totalHits += hits.length;
+        }
       }
-      s.occVisible = blocked < 3;
+      // Hide when any ray to the screen is blocked by house geometry.
+      s.occVisible = blocked === 0;
+      s._occDebug = { blocked: blocked, targets: targets.length, meshes: houseMeshes.length, hits: totalHits, houseReady: !!houseMeshes._hasHouse };
       return !s.occVisible;
     }
 
@@ -2359,6 +2371,40 @@
     let _ovDepthMat = null;
     let _ovFailed = false;
     let _ovLightsTagged = false;
+    let _houseRetryAt = 0;
+
+    function refreshHouseMeshes(force){
+      const now = performance.now();
+      const hasHouse = _houseMeshes && _houseMeshes._hasHouse;
+      if(!force && hasHouse) return _houseMeshes;
+      if(!force && now < _houseRetryAt) return _houseMeshes;
+      _houseRetryAt = now + 3000;
+      const found = [];
+      let foundHouse = false;
+      // Collect occluder meshes from the house/environment GLBs. Include all
+      // gltf-model meshes so walls/furniture occlude screens and avatars.
+      document.querySelectorAll('[gltf-model]').forEach(function(el){
+        const src = String(el.getAttribute('gltf-model') || '');
+        if(!el.object3D) return;
+        const isHouse = src.indexOf('Luxury_House') >= 0 || src.indexOf('House') >= 0;
+        el.object3D.traverse(function(o){
+          if(!o.isMesh || !o.geometry) return;
+          found.push(o);
+          if(isHouse) foundHouse = true;
+          // DoubleSide ensures raycasts and depth-occlusion work regardless of
+          // which side of a wall the camera is on (GLTF walls are often one-sided).
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach(function(mat){ if(mat){ mat.side = THREE.DoubleSide; mat.needsUpdate = true; } });
+        });
+      });
+      if(found.length){
+        found._hasHouse = foundHouse;
+        _houseMeshes = found;
+      } else if(!_houseMeshes){
+        _houseMeshes = found;
+      }
+      return _houseMeshes;
+    }
 
     function ensureOverlayRenderer(){
       if(_ovRenderer || _ovFailed) return _ovRenderer;
@@ -2369,7 +2415,7 @@
         _ovRenderer.setSize(window.innerWidth, window.innerHeight);
         _ovRenderer.domElement.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:11;pointer-events:none;display:none;';
         document.body.appendChild(_ovRenderer.domElement);
-        _ovDepthMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
+        _ovDepthMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide });
         window.addEventListener('resize', function(){
           if(!_ovRenderer) return;
           _ovRenderer.setSize(window.innerWidth, window.innerHeight);
@@ -2395,6 +2441,8 @@
       const sceneEl = document.querySelector('a-scene');
       const cam = sceneEl && sceneEl.camera;
       if(!sceneEl || !cam || !sceneEl.object3D) return;
+      sceneEl.object3D.updateMatrixWorld(true);
+      cam.updateMatrixWorld(true);
 
       // Tag lights so avatars stay lit in the overlay pass.
       if(!_ovLightsTagged){
@@ -2404,21 +2452,63 @@
         _ovLightsTagged = true;
       }
 
-      // Depth occluders: TV screens + house meshes (depth only, invisible in overlay).
+      // Depth occluders: TV screens + environment meshes (depth only, invisible in overlay).
+      // Use a small polygon offset on depth-only screen quads so the DOM iframe
+      // (which sits behind the WebGL canvas) isn't depth-hidden when coplanar.
       cinemas.forEach(function(c){
         if(c.screen && c.screen.el && c.screen.el.object3D){
-          c.screen.el.object3D.traverse(function(o){ if(o.isMesh) o.layers.enable(LAYER_DEPTH); });
+          c.screen.el.object3D.traverse(function(o){
+            if(!o.isMesh) return;
+            o.layers.enable(LAYER_DEPTH);
+            if(o.material){
+              o.material.polygonOffset = true;
+              o.material.polygonOffsetFactor = 1;
+              o.material.polygonOffsetUnits = 1;
+            }
+          });
         }
       });
       const arcScreenEl = document.getElementById('arcade-screen');
       if(arcScreenEl && arcScreenEl.object3D){
-        arcScreenEl.object3D.traverse(function(o){ if(o.isMesh) o.layers.enable(LAYER_DEPTH); });
+        arcScreenEl.object3D.traverse(function(o){
+          if(!o.isMesh) return;
+          o.layers.enable(LAYER_DEPTH);
+          if(o.material){
+            o.material.polygonOffset = true;
+            o.material.polygonOffsetFactor = 1;
+            o.material.polygonOffsetUnits = 1;
+          }
+        });
       }
-      if(_houseMeshes){
-        _houseMeshes.forEach(function(m){ m.layers.enable(LAYER_DEPTH); });
-      } else {
-        // Ensure house mesh list exists if screenOccluded hasn't run recently.
-        screenOccluded(screenGeometry(cinemas[0].screen) || { corners: [] }, cam, cinemas[0].screen);
+
+      // Tag all non-avatar scene meshes as depth occluders (house, furniture, walls).
+      // This is more robust than relying only on cached house mesh discovery.
+      let hasOccluder = false;
+      sceneEl.object3D.traverse(function(o){
+        if(!o.isMesh || !o.geometry) return;
+        const el = o.el;
+        // Skip avatar meshes and their video/feed planes.
+        if(el){
+          if(el.closest && (el.closest('.avatar') || el.closest('#player'))) return;
+          if(el.classList && (el.classList.contains('avatar-video-plane') || el.classList.contains('avatar'))) return;
+        }
+        // Skip known non-occluding sky/background if any (none currently marked).
+        o.layers.enable(LAYER_DEPTH);
+        hasOccluder = true;
+      });
+      // Also ensure cached house meshes are tagged (covers cases where el refs differ).
+      const houseMeshes = refreshHouseMeshes();
+      const houseReady = !!(houseMeshes && houseMeshes.length && houseMeshes._hasHouse);
+      if(houseMeshes && houseMeshes.length){
+        houseMeshes.forEach(function(m){ m.layers.enable(LAYER_DEPTH); });
+      }
+      if(!houseReady){
+        // Without house depth data we can't correctly occlude avatars behind walls;
+        // skip overlay to avoid drawing them through walls.
+        if(_ovRenderer && _ovRenderer.domElement.style.display !== 'none'){
+          _ovRenderer.domElement.style.display = 'none';
+        }
+        return;
       }
 
       // Remote avatars (skip local player).
@@ -4259,16 +4349,37 @@
     if(now - _occAt < 250) return !_occVisible;
     _occAt = now;
 
-    if(!_houseMeshes || (!_houseMeshes.length && now > _houseRetryAt)){
-      _houseMeshes = [];
-      _houseRetryAt = now + 3000;
-      document.querySelectorAll('a-entity[gltf-model]').forEach(function(el){
-        if((el.getAttribute('gltf-model') || '').indexOf('Luxury_House') >= 0){
-          el.object3D.traverse(function(o){ if(o.isMesh && o.geometry) _houseMeshes.push(o); });
-        }
+    var sceneEl = document.querySelector('a-scene');
+    if(sceneEl && sceneEl.object3D) sceneEl.object3D.updateMatrixWorld(true);
+
+    // Collect occluders from house/environment gltf meshes (not the arcade itself).
+    // IMPORTANT: fail closed until the house is loaded. The old one-shot cache
+    // could be poisoned empty when run before the house loaded (arcade made this
+    // race common), which made DOM overlays show through walls forever.
+    var meshes = [];
+    var foundHouse = false;
+    var arcadeGroup = document.getElementById('arcade');
+    document.querySelectorAll('[gltf-model]').forEach(function(el){
+      if(!el.object3D) return;
+      var src = String(el.getAttribute('gltf-model') || '');
+      var isHouse = src.indexOf('Luxury_House') >= 0 || src.indexOf('House') >= 0;
+      el.object3D.traverse(function(o){
+        if(!o.isMesh || !o.geometry) return;
+        if(isHouse) foundHouse = true;
+        var oEl = o.el;
+        if(oEl && arcadeGroup && (oEl === arcadeGroup || (oEl.closest && oEl.closest('#arcade')))) return;
+        if(oEl && screenEl && (oEl === screenEl || (oEl.closest && oEl.closest('#' + screenEl.id)))) return;
+        meshes.push(o);
+        var mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function(mat){ if(mat){ mat.side = THREE.DoubleSide; mat.needsUpdate = true; } });
       });
+    });
+
+    // Fail closed until house geometry is actually available.
+    if(!foundHouse || !meshes.length){
+      _occVisible = false;
+      return true;
     }
-    if(!_houseMeshes.length) return false;
 
     cam.getWorldPosition(_pcam);
     var targets = geom.corners.concat([_pcenter.setFromMatrixPosition(geom.matrix)]);
@@ -4279,9 +4390,10 @@
       if(dist < 0.3) continue;
       _pray.set(_pcam, dir.normalize());
       _pray.far = Math.max(0.1, dist - 0.2);
-      if(_pray.intersectObjects(_houseMeshes, false).length) blocked++;
+      if(_pray.intersectObjects(meshes, false).length) blocked++;
     }
-    _occVisible = blocked < 3;
+    // Hide when any ray to the screen is blocked by house geometry.
+    _occVisible = blocked === 0;
     return !_occVisible;
   }
 
@@ -4433,6 +4545,36 @@
     try { updateWallProjection(false); } catch(e){}
     requestAnimationFrame(loop);
   })();
+
+  // Watchdog: if a DOM screen overlay is visible but occlusion says it should be
+  // hidden (e.g. race after arcade/scene load), force-hide it. This is defensive
+  // against "see through walls" regressions.
+  setInterval(function(){
+    try {
+      var sceneEl = document.querySelector('a-scene');
+      var cam = sceneEl && sceneEl.camera;
+      if(!cam) return;
+      if(typeof cinemas !== 'undefined' && Array.isArray(cinemas)){
+        cinemas.forEach(function(c){
+          if(!c || !c.screen || !c.screen.projVisible) return;
+          var geom = screenGeometry(c.screen);
+          if(geom && screenOccluded(geom, cam, c.screen)) setProjVisible(c.screen, false);
+        });
+      }
+      if(window.__hangoutArcadeWallVisible && !document.body.classList.contains('arcade-playing') && screenEl && screenEl.object3D){
+        screenEl.object3D.updateWorldMatrix(true, false);
+        var m = screenEl.object3D.matrixWorld;
+        var hw = SCR_W / 2, hh = SCR_H / 2;
+        var corners = [
+          new THREE.Vector3(-hw,  hh, 0).applyMatrix4(m),
+          new THREE.Vector3( hw,  hh, 0).applyMatrix4(m),
+          new THREE.Vector3( hw, -hh, 0).applyMatrix4(m),
+          new THREE.Vector3(-hw, -hh, 0).applyMatrix4(m)
+        ];
+        if(isOccluded({ corners: corners, matrix: m }, cam)) setWallVisible(false);
+      }
+    } catch(e){}
+  }, 500);
 
   renderTabs();
   renderGrid();
