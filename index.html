@@ -376,24 +376,6 @@
     }
 
     /* ---------- arcade emulator screen ---------- */
-    #arcade-hud-btn {
-      position: fixed;
-      top: 94px;
-      left: 14px;
-      z-index: 310;
-      padding: 10px 14px;
-      border: 1px solid rgba(127, 255, 212, 0.45);
-      border-radius: 10px;
-      background: rgba(14, 22, 28, 0.82);
-      color: #7fffd4;
-      font: 700 13px/1 Arial, sans-serif;
-      cursor: pointer;
-      touch-action: manipulation;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
-    }
-    #arcade-hud-btn:hover { background: rgba(24, 44, 48, 0.92); }
 
     #arcade-3d {
       position: fixed;
@@ -445,7 +427,6 @@
     body.arcade-active #coord-debug { display: none !important; }
     body.arcade-playing .hud,
     body.arcade-playing #media-controls,
-    body.arcade-playing #arcade-hud-btn { display: none !important; }
 
     /* Play toolbar */
     #arcade-play-overlay {
@@ -970,7 +951,6 @@
 </div>
 
 <!-- Arcade emulator: single persistent iframe projected onto the in-world screen, or fitted in Play mode -->
-<button id="arcade-hud-btn" type="button" title="Open Arcade game picker">🕹️ Arcade</button>
 
 <div id="arcade-3d">
   <div id="arcade-proj">
@@ -1487,7 +1467,7 @@
       if(joy.contains(e.target)) return;
       if(e.target && e.target.closest && e.target.closest('#media-controls')) return;
       if(e.target && e.target.closest && e.target.closest('#cinema-ui, #cinema-ui-2')) return;
-      if(e.target && e.target.closest && e.target.closest('#arcade-ui, #arcade-3d, #arcade-play-overlay, #arcade-hud-btn')) return;
+      if(e.target && e.target.closest && e.target.closest('#arcade-ui, #arcade-3d, #arcade-play-overlay')) return;
       lookId = e.pointerId;
       lookStartX = lookLastX = e.clientX;
       lookStartY = lookLastY = e.clientY;
@@ -3788,7 +3768,7 @@
   const MAX_MOVE = 45;
   window.addEventListener('touchend', function(e){
     if(window.__hangoutArcadeActive) return;
-    if(e.target && e.target.closest && e.target.closest('button, input, textarea, select, a, #media-controls, #cinema-ui, #cinema-ui-2, #arcade-ui, #arcade-3d, #arcade-play-overlay, #arcade-hud-btn, .hud')) return;
+    if(e.target && e.target.closest && e.target.closest('button, input, textarea, select, a, #media-controls, #cinema-ui, #cinema-ui-2, #arcade-ui, #arcade-3d, #arcade-play-overlay, .hud')) return;
     const t = (e.changedTouches && e.changedTouches[0]);
     if(!t) return;
     const now = Date.now();
@@ -4019,7 +3999,6 @@
   var stage = document.getElementById('arcade-3d');
   var screenEl = document.getElementById('arcade-screen');
   var arcadeEnt = document.getElementById('arcade');
-  var hudBtn = document.getElementById('arcade-hud-btn');
   var ui = document.getElementById('arcade-ui');
   var grid = document.getElementById('arcade-grid');
   var selTitleEl = document.getElementById('arcade-sel-title');
@@ -4552,7 +4531,6 @@
   }
 
   // ---- wiring ----
-  if(hudBtn) hudBtn.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); openPicker(); });
   if(arcadeEnt) arcadeEnt.addEventListener('click', function(e){
     if(window.__hangoutArcadeActive) return;
     openPicker();
