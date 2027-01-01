@@ -598,6 +598,31 @@
       #arcade-play-hint { display: none; }
       .arcade-bar-btn { padding: 10px 12px; font-size: 13px; }
     }
+
+    /* ---------- Throwables spawner (LB menu) ---------- */
+    #spawn-menu {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      z-index: 320; width: min(560px, calc(100vw - 28px));
+      background: rgba(18, 15, 27, 0.94); border: 1px solid rgba(150,120,255,0.5);
+      border-radius: 16px; box-shadow: 0 18px 60px rgba(0,0,0,0.65);
+      padding: 16px 18px 14px; color: #f0e9ff; font-family: Arial, sans-serif;
+      display: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); text-align: center;
+    }
+    #spawn-menu.open { display: block; }
+    #spawn-menu .sm-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    #spawn-menu .sm-sub { font-size: 11px; color: #cdbfff; margin-bottom: 14px; }
+    #spawn-menu .sm-page { font-size: 10px; color: #9f93c9; margin-bottom: 10px; }
+    #spawn-menu .sm-items { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .sm-item { width: 180px; border-radius: 14px; border: 2px solid rgba(150,120,255,0.28); background: rgba(255,255,255,0.04); padding: 16px 12px 14px; transition: transform .08s, border-color .08s; }
+    .sm-item.selected { border-color: #7fffd4; box-shadow: 0 0 0 2px rgba(127,255,212,0.25); transform: translateY(-2px); background: rgba(127,255,212,0.08); }
+    .sm-icon { font-size: 52px; line-height: 1; margin-bottom: 10px; }
+    .sm-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .sm-desc { font-size: 11px; color: #cdbfff; }
+    .sm-footer { margin-top: 14px; font-size: 11px; color: #9f93c9; }
+    #throw-reticle { position: fixed; left: 50%; top: 50%; width: 10px; height: 10px; margin-left: -5px; margin-top: -5px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.7); z-index: 120; pointer-events: none; display: none; }
+    #throw-charge { position: fixed; left: 50%; bottom: 26%; transform: translateX(-50%); width: min(260px, calc(100vw - 80px)); height: 10px; border-radius: 999px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25); z-index: 320; overflow: hidden; display: none; }
+    #throw-charge-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#7fffd4,#ffd36a,#ff7a7a); }
+    #throw-hint { position: fixed; left: 50%; bottom: calc(26% + 18px); transform: translateX(-50%); z-index: 320; color: #fff; font: 700 12px/1 Arial, sans-serif; text-shadow: 0 2px 8px rgba(0,0,0,0.8); display: none; white-space: nowrap; }
   </style>
 </head>
 
@@ -898,6 +923,21 @@
 
 <!-- Debug coordinates overlay (toggle with Enter) -->
 <div id="coord-debug" class="hidden">DEBUG · coords loading…</div>
+
+<!-- Throwables spawner (hold LB) -->
+<div id="spawn-menu" aria-hidden="true">
+  <div class="sm-title">Spawn</div>
+  <div class="sm-sub">Right stick to select · release LB to spawn</div>
+  <div class="sm-page" id="spawn-page">Page 1 / 1</div>
+  <div class="sm-items">
+    <div class="sm-item selected" data-spawn="football"><div class="sm-icon">🏈</div><div class="sm-name">Football</div><div class="sm-desc">Arcs and bounces</div></div>
+    <div class="sm-item" data-spawn="frisbee"><div class="sm-icon">🥏</div><div class="sm-name">Frisbee</div><div class="sm-desc">Glides and floats</div></div>
+  </div>
+  <div class="sm-footer"><b>LT</b> hold to throw · <b>□ / X</b> catch/pick up/drop · <b>LB tap</b> camera</div>
+</div>
+<div id="throw-reticle"></div>
+<div id="throw-charge"><div id="throw-charge-fill"></div></div>
+<div id="throw-hint"></div>
 
 <!-- Media controls: mic + video (video also toggles with Tab) -->
 <div id="media-controls" aria-label="Media controls">
@@ -2998,13 +3038,53 @@
           return now && !prev;
         };
 
-        // Left bumper (LB, button 4): toggle video on/off like Tab.
-        if(btnJustPressed(4)){
+        // --- Throwables / spawner integration (safe: falls back to original behavior) ---
+        const T = window.__HANGOUT_THROWABLES__;
+        const lbNow = btnPressed(4);
+        const lbPrev = !!this._prevButtons[4];
+        const ltNow = btnPressed(6);
+        const ltPrev = !!this._prevButtons[6];
+        const rbNow = btnPressed(5);
+        const rbPrev = !!this._prevButtons[5];
+        const sqNow = btnPressed(2); // Square / X
+        const sqPrev = !!this._prevButtons[2];
+        let consumedLt = false;
+        let consumedLb = false;
+
+        if (T && typeof T.menuOpen === 'function') {
+          // LB hold opens spawner menu; quick tap (<250ms) toggles camera (legacy).
+          if (lbNow && !lbPrev) { this._lbDownAt = performance.now(); this._lbMenuOpened = false; }
+          if (lbNow && !this._lbMenuOpened && (performance.now() - (this._lbDownAt || 0)) > 250) {
+            this._lbMenuOpened = true;
+            try { T.openMenu(); } catch(e) { console.warn('[throwables] openMenu', e); }
+          }
+          if (!lbNow && lbPrev) {
+            if (this._lbMenuOpened) { try { T.confirmSpawn(this.el); } catch(e) { console.warn('[throwables] confirmSpawn', e); } consumedLb = true; }
+            this._lbMenuOpened = false;
+          }
+          if (lbNow || this._lbMenuOpened) consumedLb = true;
+
+          if (T.menuOpen()) {
+            try { T.updateMenuNav(gp, this._prevButtons, dt); } catch(e) {}
+            consumedLt = true;
+          } else {
+            const holding = (typeof T.isHolding === 'function') ? T.isHolding() : false;
+            if (holding) {
+              if (ltNow && !ltPrev) { try { T.startCharge(); } catch(e) {} }
+              if (ltNow) { try { T.holdCharge(dt); } catch(e) {} consumedLt = true; }
+              if (!ltNow && ltPrev) { try { T.releaseThrow(this.el); } catch(e) { console.warn('[throwables] throw', e); } consumedLt = true; }
+            }
+            if (sqNow && !sqPrev) { try { T.tryCatchOrPickup(this.el); } catch(e) { console.warn('[throwables] pickup', e); } }
+          }
+        }
+
+        // Left bumper (LB, button 4): toggle video on/off like Tab (original behavior) when not used by spawner.
+        if(!consumedLb && lbNow && !lbPrev){
           if(window.__ORA && typeof window.__ORA.toggleCamera === 'function') window.__ORA.toggleCamera();
         }
 
-        // Left trigger (LT, button 6): act like a tap/click (center cursor interaction).
-        if(btnJustPressed(6)){
+        // Left trigger (LT, button 6): act like a tap/click (center cursor interaction) when not throwing.
+        if(!consumedLt && ltNow && !ltPrev){
           const canvas = this.el.sceneEl && this.el.sceneEl.canvas;
           if(canvas){
             const rect = canvas.getBoundingClientRect();
@@ -3024,8 +3104,11 @@
           }
         }
         // Ensure other watched buttons update edge state if needed.
-        this._prevButtons[6] = btnPressed(6);
-        this._prevButtons[4] = btnPressed(4);
+        this._prevButtons[2] = sqNow;
+        this._prevButtons[4] = lbNow;
+        this._prevButtons[5] = rbNow;
+        this._prevButtons[6] = ltNow;
+        this._prevButtons[7] = rtNow;
 
         // Left stick: move (axes 0=x, 1=y)
         const lx = ax(0);
@@ -3049,10 +3132,11 @@
           obj.position.z += (rightZ * lx + forwardZ * (-ly)) * speed;
         }
 
-        // Right stick: look (axes 2=x, 3=y)
+        // Right stick: look (axes 2=x, 3=y) — disabled while spawn menu is open
         const rx = ax(2);
         const ry = ax(3);
-        if(rx !== 0 || ry !== 0){
+        const _menuOpen = (window.__HANGOUT_THROWABLES__ && window.__HANGOUT_THROWABLES__.menuOpen && window.__HANGOUT_THROWABLES__.menuOpen());
+        if(!_menuOpen && (rx !== 0 || ry !== 0)){
           const lookSpeed = this.data.lookSpeed * (dt / 1000);
           const lc = this.el.components['look-controls'];
           if(lc && lc.yawObject && lc.pitchObject){
@@ -4692,5 +4776,381 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
+<script>
+(function(){
+  'use strict';
+  if (window.__HANGOUT_THROWABLES__) return; // don't double-init
+
+  var ITEMS = [
+    { type: 'football', name: 'Football', icon: '🏈' },
+    { type: 'frisbee', name: 'Frisbee', icon: '🥏' }
+  ];
+  var PAGE_SIZE = 4;
+  var BODY_LEN = 1.6;
+  var CATCH_DIST = BODY_LEN * 1.5; // 1.5 body lengths in front/near
+  var MAX_CHARGE = 3.0;
+  var MIN_CHARGE = 0.12;
+  var GROUND_TOP = 0.5; // grass box top
+
+  var menuOpen = false;
+  var selected = 0;
+  var page = 0;
+  var held = null;
+  var charging = false;
+  var charge = 0;
+  var objects = [];
+
+  function getScene(){ return document.querySelector('a-scene'); }
+  function getCam(){
+    var scene = getScene();
+    return scene && scene.camera ? scene.camera : null;
+  }
+  function getPlayer(){ return document.getElementById('player'); }
+
+  function show(id, on){ var el = document.getElementById(id); if(el) el.style.display = on ? 'block' : 'none'; }
+  function setText(id, t){ var el = document.getElementById(id); if(el) el.textContent = t; }
+  function ensureReticle(on){ show('throw-reticle', !!on); }
+  function ensureChargeUI(on, pct, label){
+    show('throw-charge', !!on);
+    var fill = document.getElementById('throw-charge-fill');
+    if(fill) fill.style.width = Math.max(0, Math.min(100, (pct||0)*100)) + '%';
+    var hint = document.getElementById('throw-hint');
+    if(hint){ hint.style.display = (on || label) ? 'block' : 'none'; hint.textContent = label || (on ? 'Throw power' : ''); }
+  }
+
+  function totalPages(){ return Math.max(1, Math.ceil(ITEMS.length / PAGE_SIZE)); }
+  function clampSel(){
+    var start = page * PAGE_SIZE;
+    var count = Math.min(PAGE_SIZE, ITEMS.length - start);
+    if(count < 1){ selected = 0; return; }
+    if(selected < start) selected = start;
+    if(selected >= start + count) selected = start + count - 1;
+  }
+  function renderMenu(){
+    var menu = document.getElementById('spawn-menu');
+    if(menu) menu.classList.toggle('open', !!menuOpen);
+    setText('spawn-page', 'Page ' + (page+1) + ' / ' + totalPages());
+    var nodes = document.querySelectorAll('#spawn-menu .sm-item');
+    for(var i=0;i<nodes.length;i++){
+      var t = nodes[i].getAttribute('data-spawn');
+      var idx = -1;
+      for(var j=0;j<ITEMS.length;j++){ if(ITEMS[j].type === t){ idx=j; break; } }
+      nodes[i].classList.toggle('selected', idx === selected);
+    }
+  }
+  function openMenu(){ menuOpen = true; clampSel(); renderMenu(); }
+  function closeMenu(){ menuOpen = false; renderMenu(); }
+  function menuOpenFn(){ return !!menuOpen; }
+
+  function updateMenuNav(gp){
+    try {
+      var ax = function(i){ var v = (gp.axes && gp.axes.length>i) ? gp.axes[i] : 0; return Math.abs(v) < 0.35 ? 0 : v; };
+      var rx = ax(2), ry = ax(3);
+      var start = page * PAGE_SIZE;
+      var count = Math.min(PAGE_SIZE, ITEMS.length - start);
+      if(count > 0 && Math.abs(rx) > Math.abs(ry)){
+        if(rx < -0.5) selected = start + 0;
+        else if(rx > 0.5) selected = start + Math.min(1, count-1);
+      }
+      // paging is intentionally inert when only 1 page exists
+      clampSel();
+      renderMenu();
+    } catch(e) {}
+  }
+
+  function makeBallEntity(type){
+    var scene = getScene();
+    if(!scene) return null;
+    var el = document.createElement('a-entity');
+    el.className = 'throwable';
+    el.setAttribute('data-throwable', type);
+    if(type === 'football'){
+      el.innerHTML =
+        '<a-sphere radius="0.14" scale="1 0.72 0.72" color="#6b3a1f" material="roughness:0.75; metalness:0.05"></a-sphere>' +
+        '<a-torus radius="0.098" radius-tubular="0.008" rotation="0 90 0" color="#f2e6d8" material="roughness:0.6; metalness:0.0"></a-torus>' +
+        '<a-cylinder radius="0.006" height="0.10" rotation="90 0 0" position="0 0 0.105" color="#f2e6d8"></a-cylinder>' +
+        '<a-cylinder radius="0.006" height="0.10" rotation="90 0 0" position="0 0 -0.105" color="#f2e6d8"></a-cylinder>';
+    } else {
+      el.innerHTML =
+        '<a-cylinder radius="0.17" height="0.028" color="#39d98a" material="roughness:0.45; metalness:0.1"></a-cylinder>' +
+        '<a-torus radius="0.155" radius-tubular="0.018" rotation="90 0 0" position="0 0.01 0" color="#2fc777" material="roughness:0.45; metalness:0.1"></a-torus>' +
+        '<a-torus radius="0.155" radius-tubular="0.018" rotation="90 0 0" position="0 -0.01 0" color="#2fc777" material="roughness:0.45; metalness:0.1"></a-torus>';
+    }
+    scene.appendChild(el);
+    return el;
+  }
+
+  function getAimDir(){
+    var cam = getCam();
+    if(!cam || !window.THREE) return {x:0,y:0,z:-1};
+    var fwd = new THREE.Vector3();
+    cam.getWorldDirection(fwd);
+    fwd.normalize();
+    return fwd;
+  }
+  function getCamPos(){
+    var cam = getCam();
+    if(!cam || !window.THREE) return null;
+    var p = new THREE.Vector3();
+    cam.getWorldPosition(p);
+    return p;
+  }
+
+  function getHoldPos(){
+    var cam = getCam();
+    if(!cam || !window.THREE) return null;
+    var fwd = new THREE.Vector3(); cam.getWorldDirection(fwd); fwd.normalize();
+    var up = new THREE.Vector3(0,1,0);
+    var right = new THREE.Vector3().crossVectors(fwd, up).normalize();
+    var p = new THREE.Vector3(); cam.getWorldPosition(p);
+    p.addScaledVector(fwd, 0.75);
+    p.addScaledVector(right, 0.28);
+    p.y -= 0.25;
+    return p;
+  }
+
+  function confirmSpawn(){
+    try {
+      if(!menuOpen) return;
+      closeMenu();
+      if(held) return;
+      var item = ITEMS[selected] || ITEMS[0];
+      var el = makeBallEntity(item.type);
+      if(!el) return;
+      var obj = {
+        type: item.type,
+        el: el,
+        vel: {x:0,y:0,z:0},
+        state: 'held',
+        radius: item.type === 'football' ? 0.16 : 0.18,
+        rest: item.type === 'football' ? 0.45 : 0.28,
+        friction: item.type === 'football' ? 0.78 : 0.60
+      };
+      objects.push(obj);
+      held = obj;
+      var p = getHoldPos();
+      if(p && obj.el.object3D){ obj.el.object3D.position.copy(p); }
+      ensureReticle(true);
+      ensureChargeUI(false, 0, 'Hold LT to charge throw');
+    } catch(e) { console.warn('[throwables] spawn failed', e); }
+  }
+
+  function isHolding(){ return !!held; }
+  function startCharge(){
+    if(!held) return;
+    charging = true; charge = 0;
+    ensureChargeUI(true, 0, 'Charging...');
+  }
+  function holdCharge(dt){
+    if(!held || !charging) return;
+    charge = Math.min(MAX_CHARGE, charge + ((dt||16) / 1000));
+    var pct = Math.min(1, charge / MAX_CHARGE);
+    ensureChargeUI(true, pct, 'Throw power ' + Math.round(pct*100) + '%');
+  }
+  function releaseThrow(){
+    try {
+      if(!held || !charging) return;
+      var obj = held;
+      var c = Math.max(MIN_CHARGE, Math.min(MAX_CHARGE, charge));
+      var t = c / MAX_CHARGE;
+      var dir = getAimDir();
+      if(obj.type === 'football'){
+        var speed = 4 + t * 14;
+        obj.vel.x = dir.x * speed;
+        obj.vel.y = dir.y * speed + (2.0 + t * 3.5);
+        obj.vel.z = dir.z * speed;
+      } else {
+        var speed2 = 5 + t * 11;
+        obj.vel.x = dir.x * speed2;
+        obj.vel.y = dir.y * speed2 + (0.7 + t * 1.2);
+        obj.vel.z = dir.z * speed2;
+        obj.glide = 0.55 + t * 0.25;
+      }
+      obj.state = 'flying';
+      var start = getCamPos();
+      if(start && obj.el.object3D){
+        start.x += dir.x * 1.0; start.y += dir.y * 1.0 - 0.2; start.z += dir.z * 1.0;
+        obj.el.object3D.position.copy(start);
+      }
+      held = null; charging = false; charge = 0;
+      ensureChargeUI(false, 0, '');
+      ensureReticle(false);
+    } catch(e) { console.warn('[throwables] throw failed', e); held = null; charging = false; charge = 0; ensureChargeUI(false,0,''); }
+  }
+
+  function findCatchable(){
+    try {
+      var camPos = getCamPos();
+      var dir = getAimDir();
+      if(!camPos) return null;
+      var best = null, bestDist = Infinity;
+      for(var i=0;i<objects.length;i++){
+        var obj = objects[i];
+        if(!obj || obj === held || !obj.el || !obj.el.object3D) continue;
+        var p = obj.el.object3D.position;
+        var dx = p.x - camPos.x, dy = p.y - camPos.y, dz = p.z - camPos.z;
+        var dist = Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if(dist > CATCH_DIST) continue;
+        var dot = dist > 0.001 ? (dx/dist)*dir.x + (dy/dist)*dir.y + (dz/dist)*dir.z : 1;
+        var inFront = dot > 0.2 || dist < BODY_LEN * 0.8;
+        if(!inFront) continue;
+        if(dist < bestDist){ bestDist = dist; best = obj; }
+      }
+      return best;
+    } catch(e) { return null; }
+  }
+
+  function tryCatchOrPickup(){
+    try {
+      if(menuOpen) return;
+      if(held){
+        if(!charging){
+          // drop gently in front
+          var dir = getAimDir();
+          var p = getCamPos();
+          if(p && held.el && held.el.object3D){
+            held.el.object3D.position.set(p.x + dir.x*0.9, Math.max(GROUND_TOP + held.radius, p.y - 0.8), p.z + dir.z*0.9);
+          }
+          held.state = 'grounded';
+          held.vel.x = 0; held.vel.y = 0; held.vel.z = 0;
+          held = null;
+          ensureReticle(false); ensureChargeUI(false,0,'');
+        }
+        return;
+      }
+      var obj = findCatchable();
+      if(!obj) return;
+      obj.state = 'held';
+      obj.vel.x = 0; obj.vel.y = 0; obj.vel.z = 0;
+      held = obj;
+      ensureReticle(true);
+      ensureChargeUI(false, 0, 'Hold LT to charge throw');
+    } catch(e) { console.warn('[throwables] pickup failed', e); }
+  }
+
+  function step(dt){
+    var dts = Math.min(50, Math.max(0, dt||16)) / 1000;
+    if(dts <= 0) return;
+
+    // held follows camera
+    if(held && held.el && held.el.object3D){
+      var hp = getHoldPos();
+      if(hp){
+        var cur = held.el.object3D.position;
+        cur.lerp(hp, 0.35);
+        // simple facing
+        var dir = getAimDir();
+        var yaw = Math.atan2(dir.x, dir.z);
+        if(held.type === 'football') held.el.object3D.rotation.set(0, yaw + Math.PI/2, Math.PI/2);
+        else held.el.object3D.rotation.set(0, yaw, 0);
+      }
+    }
+
+    for(var i=0;i<objects.length;i++){
+      var obj = objects[i];
+      if(!obj || obj === held || !obj.el || !obj.el.object3D) continue;
+      if(obj.state !== 'flying' && obj.state !== 'grounded') continue;
+      var pos = obj.el.object3D.position;
+
+      // forces
+      if(obj.type === 'frisbee' && obj.state === 'flying'){
+        var horiz = Math.sqrt(obj.vel.x*obj.vel.x + obj.vel.z*obj.vel.z);
+        var lift = Math.min(9.2, horiz * 0.55);
+        var gEff = 9.8 - lift;
+        obj.vel.y -= Math.max(-2.0, gEff) * dts;
+        obj.vel.x *= Math.pow(0.985, dts*60);
+        obj.vel.z *= Math.pow(0.985, dts*60);
+        obj.vel.y *= Math.pow(0.995, dts*60);
+      } else {
+        obj.vel.y -= 18.0 * dts;
+        var drag = obj.state === 'grounded' ? 0.90 : 0.995;
+        obj.vel.x *= Math.pow(drag, dts*60);
+        obj.vel.z *= Math.pow(drag, dts*60);
+      }
+
+      pos.x += obj.vel.x * dts;
+      pos.y += obj.vel.y * dts;
+      pos.z += obj.vel.z * dts;
+
+      // simple bounds (keep near play area)
+      if(pos.x < -120){ pos.x = -120; obj.vel.x = Math.abs(obj.vel.x) * 0.6; }
+      if(pos.x > 120){ pos.x = 120; obj.vel.x = -Math.abs(obj.vel.x) * 0.6; }
+      if(pos.z < -160){ pos.z = -160; obj.vel.z = Math.abs(obj.vel.z) * 0.6; }
+      if(pos.z > 160){ pos.z = 160; obj.vel.z = -Math.abs(obj.vel.z) * 0.6; }
+
+      // ground
+      var floorY = GROUND_TOP + obj.radius;
+      if(pos.y <= floorY){
+        pos.y = floorY;
+        if(Math.abs(obj.vel.y) > 0.8 && obj.state !== 'grounded'){
+          obj.vel.y = Math.abs(obj.vel.y) * obj.rest;
+          obj.vel.x *= obj.friction;
+          obj.vel.z *= obj.friction;
+          if(obj.type === 'frisbee'){ obj.vel.y *= 0.35; obj.vel.x *= 0.85; obj.vel.z *= 0.85; }
+          obj.state = 'flying';
+        } else {
+          obj.vel.y = 0;
+          obj.state = 'grounded';
+          obj.vel.x *= Math.pow(0.82, dts*60);
+          obj.vel.z *= Math.pow(0.82, dts*60);
+          if(Math.sqrt(obj.vel.x*obj.vel.x + obj.vel.z*obj.vel.z) < 0.05){ obj.vel.x = 0; obj.vel.z = 0; }
+        }
+      } else {
+        if(obj.state === 'grounded') obj.state = 'flying';
+      }
+
+      // spin visuals
+      if(obj.type === 'football'){
+        var sp = Math.sqrt(obj.vel.x*obj.vel.x + obj.vel.y*obj.vel.y + obj.vel.z*obj.vel.z);
+        if(sp > 0.2){ obj.el.object3D.rotation.x += dts * (3 + sp * 0.4); obj.el.object3D.rotation.z += dts * 0.5; }
+      } else {
+        var hsp = Math.sqrt(obj.vel.x*obj.vel.x + obj.vel.z*obj.vel.z);
+        if(obj.state === 'flying'){
+          obj.el.object3D.rotation.y += dts * (4 + hsp * 0.3);
+          obj.el.object3D.rotation.x = -Math.min(0.35, obj.vel.z * 0.02);
+          obj.el.object3D.rotation.z = Math.min(0.35, obj.vel.x * 0.02);
+        } else {
+          obj.el.object3D.rotation.x *= 0.9;
+          obj.el.object3D.rotation.z *= 0.9;
+          obj.el.object3D.rotation.y += dts * hsp * 0.2;
+        }
+      }
+    }
+
+    // hints
+    if(held && !charging){ ensureReticle(true); ensureChargeUI(false, 0, 'Hold LT to throw · □/X drop'); }
+    else if(!held && !charging){
+      var near = findCatchable();
+      ensureReticle(!!near || menuOpen);
+      if(near) ensureChargeUI(false, 0, '□ / X to pick up');
+      else if(!menuOpen) ensureChargeUI(false,0,'');
+    }
+  }
+
+  window.addEventListener('keydown', function(e){ if(e.key === 'Escape' && menuOpen) closeMenu(); });
+
+  var last = performance.now();
+  function loop(now){
+    var dt = Math.min(60, now - last);
+    last = now;
+    try { step(dt); } catch(e) { /* never break the page */ }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  window.__HANGOUT_THROWABLES__ = {
+    openMenu: openMenu,
+    closeMenu: closeMenu,
+    menuOpen: menuOpenFn,
+    updateMenuNav: updateMenuNav,
+    confirmSpawn: confirmSpawn,
+    isHolding: isHolding,
+    startCharge: startCharge,
+    holdCharge: holdCharge,
+    releaseThrow: releaseThrow,
+    tryCatchOrPickup: tryCatchOrPickup
+  };
+})();
+</script>
 </body>
 </html>
