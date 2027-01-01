@@ -1700,7 +1700,7 @@
           occAt: -1, occVisible: false, projVisible: false, pts: null,
           cinema: null
         },
-        shared: { videoId: cfg.defaultVideo, playing: false, time: 0, anchor: performance.now(), by: null, loop: false },
+        shared: { videoId: cfg.defaultVideo, playing: false, time: cfg.defaultTime || 0, anchor: performance.now(), by: null, loop: false },
         player: null,
         playerReady: false,
         loadedVideoId: '',
@@ -2077,7 +2077,7 @@
     }
 
     const cinemas = [
-      makeCinema({ name: 'Upstairs',   nafType: 'cinema-sync',   hostId: 'yt-player',   screenId: 'cinema-screen',  layerId: 'cinema-3d',   projId: 'cinema-proj',   defaultVideo: 'e0t9RpSje7w' }),
+      makeCinema({ name: 'Upstairs',   nafType: 'cinema-sync',   hostId: 'yt-player',   screenId: 'cinema-screen',  layerId: 'cinema-3d',   projId: 'cinema-proj',   defaultVideo: 'ZnQEKN9C36s', defaultTime: 69 }),
       makeCinema({ name: 'Downstairs', nafType: 'cinema2-sync', hostId: 'yt-player-2', screenId: 'cinema2-screen', layerId: 'cinema-3d-2', projId: 'cinema-proj-2', defaultVideo: 'B8FmQFpruSE' })
     ];
 
