@@ -2321,55 +2321,9 @@
       if(s.proj) s.proj.classList.toggle('visible', v);
     }
 
-    // Show the YouTube preview thumbnail on the in-world screen plane whenever the
-    // TV is not playing (instead of a black screen), so people can see there's a video.
-    const POSTER_CACHE = {};
-    function resolvePoster(id, cb){
-      if(POSTER_CACHE[id]){ cb(POSTER_CACHE[id]); return; }
-      const urls = [
-        'https://i.ytimg.com/vi/' + id + '/maxresdefault.jpg',
-        'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg'
-      ];
-      const tryAt = function(i){
-        if(i >= urls.length) return;
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = function(){
-          POSTER_CACHE[id] = urls[i];
-          cb(urls[i]);
-        };
-        img.onerror = function(){ tryAt(i + 1); };
-        img.src = urls[i];
-      };
-      tryAt(0);
-    }
-
-    function syncScreenPoster(c){
-      const el = c.screen && c.screen.el;
-      if(!el) return;
-      const id = c.shared.videoId || '';
-      if(c._posterId !== id){
-        c._posterId = id;
-        c._posterApplied = false;
-      }
-      if(!id || c._posterApplied || c._posterLoading) return;
-      c._posterLoading = true;
-      resolvePoster(id, function(url){
-        c._posterLoading = false;
-        if(c.shared.videoId !== id) return;
-        c._posterApplied = true;
-        el.setAttribute('material', { src: url, color: '#ffffff', shader: 'flat' });
-      });
-    }
-
     function updateProjection(s){
       const c = s.cinema;
-      if(!c || !s.proj) return;
-      if(!c.shared.videoId || (!c.shared.playing && !c.fallback)){
-        setProjVisible(s, false);
-        return;
-      }
-      if(!c.playerReady && !c.fallback) return;
+      if(!c || (!c.playerReady && !c.fallback) || !c.shared.videoId || !s.proj) return;
       const sceneEl = document.querySelector('a-scene');
       const cam = sceneEl && sceneEl.camera;
       if(!cam) return;
@@ -2632,7 +2586,7 @@
 
     // Keep the iframes glued to their screens from any angle/distance.
     (function projectionLoop(){
-      try { cinemas.forEach(function(c){ syncScreenPoster(c); updateProjection(c.screen); }); } catch(e){ /* scene not ready yet */ }
+      try { cinemas.forEach(function(c){ updateProjection(c.screen); }); } catch(e){ /* scene not ready yet */ }
       try { updateProximityAudio(); } catch(e){ /* player not ready yet */ }
       try { updateAvatarOverlay(); } catch(e){ /* avatars not ready yet */ }
       requestAnimationFrame(projectionLoop);
