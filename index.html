@@ -584,6 +584,29 @@
       padding: 0 4px; font: 11px monospace; color: #fff;
     }
 
+    /* ---------- delivery game screen ---------- */
+    #delivery-3d { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; }
+    #delivery-proj { position: absolute; top: 0; left: 0; width: 1280px; height: 720px; transform-origin: 0 0; backface-visibility: hidden; pointer-events: none; opacity: 0; will-change: transform; background: #05050a; }
+    #delivery-proj.visible { opacity: 1; }
+    #delivery-frame { position: absolute; inset: 0; width: 1280px !important; height: 720px !important; border: 0; background: #111; pointer-events: none; }
+    body.delivery-playing #delivery-3d { z-index: 610; background: #07050d; pointer-events: auto; }
+    body.delivery-playing #delivery-proj { opacity: 1 !important; pointer-events: auto !important; box-shadow: 0 14px 60px rgba(0,0,0,0.7); border: 1px solid rgba(255,180,58,0.28); }
+    body.delivery-playing #delivery-frame { pointer-events: auto !important; }
+    body.delivery-active .joy { display: none !important; }
+    body.delivery-active #cinema-ui, body.delivery-active #cinema-ui-2 { display: none !important; }
+    body.delivery-active #coord-debug { display: none !important; }
+    body.delivery-playing .hud, body.delivery-playing #media-controls, body.delivery-playing #arcade-hud-btn { display: none !important; }
+    #delivery-play-overlay { position: fixed; top: 0; left: 0; right: 0; z-index: 620; display: none; pointer-events: none; padding-top: env(safe-area-inset-top, 0px); }
+    body.delivery-playing #delivery-play-overlay { display: block; }
+    #delivery-play-bar { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; background: rgba(28, 20, 12, 0.95); border-bottom: 1px solid rgba(255,180,58,0.3); color: #f0e9ff; font-family: Arial, sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.45); }
+    #delivery-play-title { font-weight: 700; font-size: 14px; color: #ffcf73; margin-right: 6px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #delivery-play-hint { font-size: 11px; color: rgba(240,233,255,0.72); margin-left: auto; margin-right: 4px; }
+    .delivery-bar-btn { padding: 7px 11px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+    .delivery-bar-btn:hover { background: rgba(109, 76, 255, 0.5); }
+    .delivery-bar-btn.primary { background: #6d4cff; border-color: #b9a6ff; }
+    .delivery-bar-btn.teal { background: rgba(23, 163, 132, 0.35); border-color: rgba(127,255,212,0.55); color: #7fffd4; }
+    @media (max-width: 720px) { #delivery-play-hint { display: none; } .delivery-bar-btn { padding: 10px 12px; font-size: 13px; } }
+
     /* ---------- freestyle collaborative screen ---------- */
     #freestyle-3d { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; }
     #freestyle-proj {
@@ -797,6 +820,21 @@
     <a-entity light="type:point; intensity:0.45; distance:14; color:#ff9fe5" position="0 2.12 3"></a-entity>
   </a-entity>
 
+  <!-- ============ DELIVERY SIM (playable web game screen) ============ -->
+  <!-- Second-floor wall (plane x≈-0.5, z -52.74..-47.06, y 4.06..7.4), facing east (+X) into room. -->
+  <a-entity id="delivery" position="-0.34 3.70 -50.00" rotation="0 90 0">
+    <a-box class="delivery-hit" width="5.2" height="3.1" depth="0.28" position="0 2.12 0"
+           material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
+    <a-plane class="delivery-hit" width="5.02" height="2.9" position="0 2.12 0.15"
+             material="color:#ffb43a; transparent:true; opacity:0.18; shader:flat"></a-plane>
+    <a-plane id="delivery-screen" class="delivery-hit" width="4.84" height="2.72" position="0 2.12 0.16"
+             material="color:#05050a; shader:flat"></a-plane>
+    <a-plane class="delivery-hit" width="3.2" height="0.24" position="0 3.78 0.15"
+             material="color:#120e22; shader:flat"></a-plane>
+    <a-text class="delivery-hit" value="SNACKRUN" align="center" color="#ffcf73" width="3.6" position="0 3.78 0.18"></a-text>
+    <a-entity light="type:point; intensity:0.45; distance:14; color:#ffcf73" position="0 2.12 3"></a-entity>
+  </a-entity>
+
   <!-- ============ GROUP ORACLE ============ -->
   <!-- Front (+Z) faces (-0.83, -0.53) at yaw 240.33°; scaled 0.75 to clear ceiling. -->
   <a-entity id="oracle" position="18.45 0.81 -48.5" rotation="0 240.33 0" scale="0.75 0.75 0.75">
@@ -919,10 +957,10 @@
       wasd-controls
       look-controls>
       <a-sphere class="head" visible="false" random-color></a-sphere>
-      <a-cursor raycaster="objects: .face-back, .face-art, .btn-face, .oracle-btn a-text, .cinema-hit, .arcade-hit, .freestyle-hit;" fuse="false"></a-cursor>
+      <a-cursor raycaster="objects: .face-back, .face-art, .btn-face, .oracle-btn a-text, .cinema-hit, .arcade-hit, .freestyle-hit, .delivery-hit;" fuse="false"></a-cursor>
       <a-entity class="mouse-cursor"
                 cursor="rayOrigin: mouse; fuse: false"
-                raycaster="objects: .face-back, .face-art, .btn-face, .oracle-btn a-text, .cinema-hit, .arcade-hit, .freestyle-hit; far: 200"></a-entity>
+                raycaster="objects: .face-back, .face-art, .btn-face, .oracle-btn a-text, .cinema-hit, .arcade-hit, .freestyle-hit, .delivery-hit; far: 200"></a-entity>
     </a-entity>
   </a-entity>
 
@@ -983,6 +1021,30 @@
     <button class="freestyle-bar-btn" id="freestyle-p-fs" type="button">⛶ Fullscreen</button>
     <span id="freestyle-play-hint">Everyone sees the same screen. Click inside once to type/use controls.</span>
     <button class="freestyle-bar-btn teal" id="freestyle-p-exit" type="button">✕ Back to Space</button>
+  </div>
+</div>
+
+<!-- In-world delivery game screen -->
+<div id="delivery-3d" aria-hidden="true">
+  <div id="delivery-proj">
+    <iframe id="delivery-frame"
+            src="https://vicdrose.github.io/delivery-sim/"
+            allow="autoplay; fullscreen; gamepad; media-playback-while-not-visible 'none'"
+            allowfullscreen
+            webkitallowfullscreen="true"
+            mozallowfullscreen="true"
+            frameborder="0"></iframe>
+  </div>
+</div>
+
+<div id="delivery-play-overlay" aria-label="SnackRun controls">
+  <div id="delivery-play-bar">
+    <span id="delivery-play-title">SnackRun Delivery Sim</span>
+    <button class="delivery-bar-btn primary" id="delivery-p-focus" type="button">▶ Play / Focus</button>
+    <button class="delivery-bar-btn" id="delivery-p-reload" type="button" title="Reload">↻ Reload</button>
+    <button class="delivery-bar-btn" id="delivery-p-fs" type="button">⛶ Fullscreen</button>
+    <span id="delivery-play-hint">Click the game once so keyboard/controller reaches it · Esc = back to space</span>
+    <button class="delivery-bar-btn teal" id="delivery-p-exit" type="button">✕ Back to Space</button>
   </div>
 </div>
 
@@ -1536,7 +1598,7 @@
     let lookMoved = false;
 
     document.addEventListener('pointerdown', (e) => {
-      if(window.__hangoutArcadeActive || window.__hangoutFreestyleActive || e.pointerType !== 'touch' || lookId !== null) return;
+      if(window.__hangoutArcadeActive || window.__hangoutFreestyleActive || window.__hangoutDeliveryActive || e.pointerType !== 'touch' || lookId !== null) return;
       if(joy.contains(e.target)) return;
       if(e.target && e.target.closest && e.target.closest('#media-controls')) return;
       if(e.target && e.target.closest && e.target.closest('#cinema-ui, #cinema-ui-2')) return;
@@ -1547,7 +1609,7 @@
       lookMoved = false;
     }, true);
     document.addEventListener('pointermove', (e) => {
-      if(window.__hangoutArcadeActive || window.__hangoutFreestyleActive || e.pointerId !== lookId) return;
+      if(window.__hangoutArcadeActive || window.__hangoutFreestyleActive || window.__hangoutDeliveryActive || e.pointerId !== lookId) return;
       const dx = e.clientX - lookLastX;
       const dy = e.clientY - lookLastY;
       lookLastX = e.clientX;
@@ -2538,7 +2600,8 @@
     function updateAvatarOverlay(){
       const arcadeWallOn = !!window.__hangoutArcadeWallVisible && !document.body.classList.contains('arcade-playing');
       const freestyleWallOn = !!window.__hangoutFreestyleWallVisible && !document.body.classList.contains('freestyle-playing');
-      const anyVisible = arcadeWallOn || freestyleWallOn || (!document.body.classList.contains('arcade-playing') && cinemas.some(function(c){ return c.screen && c.screen.projVisible; }));
+      const deliveryWallOn = !!window.__hangoutDeliveryWallVisible && !document.body.classList.contains('delivery-playing');
+      const anyVisible = arcadeWallOn || freestyleWallOn || deliveryWallOn || (!document.body.classList.contains('arcade-playing') && cinemas.some(function(c){ return c.screen && c.screen.projVisible; }));
       if(!anyVisible){
         if(_ovRenderer && _ovRenderer.domElement.style.display !== 'none'){
           _ovRenderer.domElement.style.display = 'none';
@@ -2577,7 +2640,7 @@
           });
         }
       });
-      ['arcade-screen','freestyle-screen'].forEach(function(id){
+      ['arcade-screen','freestyle-screen','delivery-screen'].forEach(function(id){
         var el = document.getElementById(id);
         if(!el || !el.object3D) return;
         el.object3D.traverse(function(o){
@@ -2769,7 +2832,7 @@
         this.holdingSpawn = true;
         this.holdUntil = performance.now() + 2500;
         this._onKeyDown = this._onKeyDown.bind(this);
-        this._onJumpEvent = () => { if(window.__hangoutArcadeActive || window.__hangoutFreestyleActive) return; this.jumpQueued = true; };
+        this._onJumpEvent = () => { if(window.__hangoutArcadeActive || window.__hangoutFreestyleActive || window.__hangoutDeliveryActive) return; this.jumpQueued = true; };
         this._refreshCollidables = this._refreshCollidables.bind(this);
         window.addEventListener('keydown', this._onKeyDown);
         window.addEventListener('hangout-jump', this._onJumpEvent);
@@ -3749,7 +3812,7 @@
   updateCameraButton();
 
   document.addEventListener('keydown', function(e){
-    if(window.__hangoutArcadeActive || window.__hangoutFreestyleActive) return;
+    if(window.__hangoutArcadeActive || window.__hangoutFreestyleActive || window.__hangoutDeliveryActive) return;
     if(e.key !== 'Tab' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     const active = document.activeElement;
     if(active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' ||
@@ -3905,7 +3968,7 @@
   }
 
   document.addEventListener('keydown', function(e){
-    if(window.__hangoutArcadeActive || window.__hangoutFreestyleActive) return;
+    if(window.__hangoutArcadeActive || window.__hangoutFreestyleActive || window.__hangoutDeliveryActive) return;
     if(e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     if(e.key !== 'Enter' && e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
     const active = document.activeElement;
@@ -4498,6 +4561,7 @@
     var foundHouse = false;
     var arcadeGroup = document.getElementById('arcade');
     var freestyleGroup = document.getElementById('freestyle');
+    var deliveryGroup = document.getElementById('delivery');
     document.querySelectorAll('[gltf-model]').forEach(function(el){
       if(!el.object3D) return;
       var src = String(el.getAttribute('gltf-model') || '');
@@ -4511,6 +4575,10 @@
         if(oEl && screenEl && (oEl === screenEl || (oEl.closest && oEl.closest('#' + screenEl.id)))) return;
         var fsEl = document.getElementById('freestyle-screen');
         if(oEl && fsEl && (oEl === fsEl || (oEl.closest && oEl.closest('#freestyle-screen')))) return;
+        var dEl = document.getElementById('delivery-screen');
+        var dGroup = document.getElementById('delivery');
+        if(oEl && dGroup && (oEl === dGroup || (oEl.closest && oEl.closest('#delivery')))) return;
+        if(oEl && dEl && (oEl === dEl || (oEl.closest && oEl.closest('#delivery-screen')))) return;
         meshes.push(o);
         var mats = Array.isArray(o.material) ? o.material : [o.material];
         mats.forEach(function(mat){ if(mat){ mat.side = THREE.DoubleSide; mat.needsUpdate = true; } });
@@ -4738,7 +4806,8 @@
       }
       [
         {on: !!window.__hangoutArcadeWallVisible && !document.body.classList.contains('arcade-playing'), el: screenEl, w: SCR_W, h: SCR_H, hide: function(){ if(typeof setWallVisible==='function') setWallVisible(false); }},
-        {on: !!window.__hangoutFreestyleWallVisible && !document.body.classList.contains('freestyle-playing'), el: document.getElementById('freestyle-screen'), w: 4.84, h: 2.72, hide: function(){ if(window.__hangoutFreestyle && window.__hangoutFreestyle._hideWall) window.__hangoutFreestyle._hideWall(); }}
+        {on: !!window.__hangoutFreestyleWallVisible && !document.body.classList.contains('freestyle-playing'), el: document.getElementById('freestyle-screen'), w: 4.84, h: 2.72, hide: function(){ if(window.__hangoutFreestyle && window.__hangoutFreestyle._hideWall) window.__hangoutFreestyle._hideWall(); }},
+        {on: !!window.__hangoutDeliveryWallVisible && !document.body.classList.contains('delivery-playing'), el: document.getElementById('delivery-screen'), w: 4.84, h: 2.72, hide: function(){ if(window.__hangoutDelivery && window.__hangoutDelivery._hideWall) window.__hangoutDelivery._hideWall(); }}
       ].forEach(function(sx){
         if(!sx.on || !sx.el || !sx.el.object3D) return;
         sx.el.object3D.updateWorldMatrix(true, false);
@@ -5025,6 +5094,204 @@
   setWallVisible(false);
 })();
 </script>
+<script>
+(function(){
+  'use strict';
+  var URL = 'https://vicdrose.github.io/delivery-sim/';
+  var frame = document.getElementById('delivery-frame');
+  var proj = document.getElementById('delivery-proj');
+  var screenEl = document.getElementById('delivery-screen');
+  var ent = document.getElementById('delivery');
+  var playBar = document.getElementById('delivery-play-bar');
+  if(!frame || !proj || !screenEl) return;
+
+  var PROJ_W = 1280, PROJ_H = 720, SCR_W = 4.84, SCR_H = 2.72;
+  var playing = false, controlsPaused = false;
+  var _pv, _pcam, _pcenter, _pnormal, _pray, _occAt = 0, _occVisible = true;
+  var AUDIO_NEAR = 6, AUDIO_FAR = 8, _audioAt = 0, _audioOn = true;
+
+  function ensureTemps(){
+    if(_pray || !window.THREE) return;
+    _pray = new THREE.Raycaster();
+    _pcam = new THREE.Vector3();
+    _pcenter = new THREE.Vector3();
+    _pnormal = new THREE.Vector3();
+    _pv = new THREE.Vector4();
+  }
+  function homography(q){
+    var x0=q[0].x,y0=q[0].y,x1=q[1].x,y1=q[1].y,x2=q[2].x,y2=q[2].y,x3=q[3].x,y3=q[3].y;
+    var sx=x0-x1+x2-x3, sy=y0-y1+y2-y3, a,b,c,d,e,f,g,h;
+    if(Math.abs(sx)<1e-7 && Math.abs(sy)<1e-7){ a=x1-x0;b=x3-x0;c=x0;d=y1-y0;e=y3-y0;f=y0;g=0;h=0; }
+    else { var dx1=x1-x2,dx2=x3-x2,dy1=y1-y2,dy2=y3-y2,den=dx1*dy2-dx2*dy1||1e-7; g=(sx*dy2-dx2*sy)/den; h=(dx1*sy-sx*dy1)/den; a=x1-x0+g*x1;b=x3-x0+h*x3;c=x0;d=y1-y0+g*y1;e=y3-y0+h*y3;f=y0; }
+    return {a:a,b:b,c:c,d:d,e:e,f:f,g:g,h:h};
+  }
+  function setWallVisible(v){ window.__hangoutDeliveryWallVisible = v; proj.classList.toggle('visible', v); }
+  window.__hangoutDelivery = { _hideWall: function(){ setWallVisible(false); } };
+
+  function isOccluded(geom, cam){
+    ensureTemps();
+    var now = performance.now();
+    if(now - _occAt < 250) return !_occVisible;
+    _occAt = now;
+    var sceneEl = document.querySelector('a-scene');
+    if(sceneEl && sceneEl.object3D) sceneEl.object3D.updateMatrixWorld(true);
+    var meshes=[], foundHouse=false, arcadeGroup=document.getElementById('arcade'), freestyleGroup=document.getElementById('freestyle'), deliveryGroup=document.getElementById('delivery');
+    document.querySelectorAll('[gltf-model]').forEach(function(el){
+      if(!el.object3D) return;
+      var src = String(el.getAttribute('gltf-model') || '');
+      var isHouse = src.indexOf('Luxury_House') >= 0 || src.indexOf('House') >= 0;
+      el.object3D.traverse(function(o){
+        if(!o.isMesh || !o.geometry) return;
+        if(isHouse) foundHouse = true;
+        var oEl = o.el;
+        if(oEl && arcadeGroup && (oEl===arcadeGroup || (oEl.closest && oEl.closest('#arcade')))) return;
+        if(oEl && freestyleGroup && (oEl===freestyleGroup || (oEl.closest && oEl.closest('#freestyle')))) return;
+        if(oEl && deliveryGroup && (oEl===deliveryGroup || (oEl.closest && oEl.closest('#delivery')))) return;
+        if(oEl && screenEl && (oEl===screenEl || (oEl.closest && oEl.closest('#delivery-screen')))) return;
+        meshes.push(o);
+        var mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function(mat){ if(mat){ mat.side = THREE.DoubleSide; mat.needsUpdate = true; } });
+      });
+    });
+    if(!foundHouse || !meshes.length){ _occVisible = false; return true; }
+    cam.getWorldPosition(_pcam);
+    var targets = geom.corners.concat([_pcenter.setFromMatrixPosition(geom.matrix)]);
+    var blocked = 0;
+    for(var i=0;i<targets.length;i++){
+      var dir = targets[i].clone().sub(_pcam);
+      var dist = dir.length(); if(dist < 0.3) continue;
+      _pray.set(_pcam, dir.normalize()); _pray.far = Math.max(0.1, dist - 0.2);
+      if(_pray.intersectObjects(meshes,false).length) blocked++;
+    }
+    _occVisible = blocked === 0;
+    return !_occVisible;
+  }
+
+  function updateWallProjection(force){
+    if(playing || !screenEl || !screenEl.object3D || !window.THREE){ if(window.__hangoutDeliveryWallVisible) setWallVisible(false); return; }
+    var sceneEl = document.querySelector('a-scene'); var cam = sceneEl && sceneEl.camera; if(!cam) return;
+    ensureTemps();
+    screenEl.object3D.updateWorldMatrix(true, false);
+    var m = screenEl.object3D.matrixWorld, hw = SCR_W/2, hh = SCR_H/2;
+    var corners = [new THREE.Vector3(-hw,hh,0).applyMatrix4(m), new THREE.Vector3(hw,hh,0).applyMatrix4(m), new THREE.Vector3(hw,-hh,0).applyMatrix4(m), new THREE.Vector3(-hw,-hh,0).applyMatrix4(m)];
+    cam.updateMatrixWorld(); cam.getWorldPosition(_pcam); _pcenter.setFromMatrixPosition(m); _pnormal.set(0,0,1).transformDirection(m);
+    if(_pcam.clone().sub(_pcenter).dot(_pnormal) <= 0.12){ setWallVisible(false); return; }
+    var vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    var pts=[], vw=window.innerWidth, vh=window.innerHeight;
+    for(var i=0;i<4;i++){ var p=corners[i]; _pv.set(p.x,p.y,p.z,1).applyMatrix4(vp); if(_pv.w<=0.05){ setWallVisible(false); return; } pts.push({x:(_pv.x/_pv.w*0.5+0.5)*vw, y:(-_pv.y/_pv.w*0.5+0.5)*vh}); }
+    var minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity; pts.forEach(function(p){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);});
+    if(maxX<0||minX>vw||maxY<0||minY>vh){ setWallVisible(false); return; }
+    var area=Math.abs((pts[1].x-pts[0].x)*(pts[3].y-pts[0].y)-(pts[3].x-pts[0].x)*(pts[1].y-pts[0].y)); if(area<400){ setWallVisible(false); return; }
+    if(isOccluded({corners:corners,matrix:m}, cam)){ setWallVisible(false); return; }
+    var H=homography(pts); var A=H.a/PROJ_W,B=H.b/PROJ_H,C=H.c,D=H.d/PROJ_W,E=H.e/PROJ_H,F=H.f,G=H.g/PROJ_W,I=H.h/PROJ_H;
+    var mat=[A,D,0,G,B,E,0,I,0,0,1,0,C,F,0,1].map(function(v){return Math.round(v*1e6)/1e6;}).join(',');
+    proj.style.transform='matrix3d('+mat+')'; setWallVisible(true);
+  }
+
+  function layoutPlay(){
+    if(!playBar || !proj) return;
+    var br = playBar.getBoundingClientRect();
+    var top = Math.max(40, br.bottom || 48) + 6;
+    var availW = Math.max(160, window.innerWidth - 20);
+    var availH = Math.max(120, window.innerHeight - top - 10);
+    var scale = Math.min(availW / PROJ_W, availH / PROJ_H);
+    var tx = (window.innerWidth - PROJ_W * scale) / 2;
+    var ty = top + (availH - PROJ_H * scale) / 2;
+    proj.classList.add('visible');
+    proj.style.transform = 'translate(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px) scale(' + scale.toFixed(5) + ')';
+  }
+
+  function updateProximityAudio(force){
+    var now = performance.now();
+    if(!force && now - _audioAt < 200) return;
+    _audioAt = now;
+    var audible;
+    if(playing){ audible = true; }
+    else {
+      var sceneEl = document.querySelector('a-scene'); var cam = sceneEl && sceneEl.camera;
+      if(!cam || !screenEl || !screenEl.object3D){ audible = false; }
+      else {
+        ensureTemps(); cam.updateMatrixWorld(); cam.getWorldPosition(_pcam);
+        screenEl.object3D.updateWorldMatrix(true, false); _pcenter.setFromMatrixPosition(screenEl.object3D.matrixWorld);
+        var d = _pcam.distanceTo(_pcenter);
+        audible = _audioOn ? (d < AUDIO_FAR) : (d <= AUDIO_NEAR);
+        if(audible && !window.__hangoutDeliveryWallVisible) audible = false;
+      }
+    }
+    if(audible === _audioOn && !force) return;
+    _audioOn = audible;
+    if(frame) frame.style.visibility = audible ? 'visible' : 'hidden';
+  }
+
+  function pauseWorldControls(){
+    if(controlsPaused) return; controlsPaused = true;
+    var p=document.getElementById('player'); if(!p||!p.components) return;
+    var wasd=p.components['wasd-controls']; if(wasd){ wasd.data.enabled=false; try{wasd.pause();}catch(e){} wasd.keys={}; if(wasd.velocity) wasd.velocity.set(0,0,0); }
+    var lc=p.components['look-controls']; if(lc){ p.setAttribute('look-controls','enabled',false); try{lc.pause();}catch(e){} }
+  }
+  function resumeWorldControls(){
+    if(!controlsPaused) return; controlsPaused=false;
+    var p=document.getElementById('player'); if(!p||!p.components) return;
+    var wasd=p.components['wasd-controls']; if(wasd){ wasd.data.enabled=true; wasd.keys={}; if(wasd.velocity) wasd.velocity.set(0,0,0); try{wasd.play();}catch(e){} }
+    var lc=p.components['look-controls']; if(lc){ p.setAttribute('look-controls','enabled',true); try{lc.play();}catch(e){} }
+  }
+
+  function syncMode(){
+    var active = playing;
+    window.__hangoutDeliveryActive = active;
+    document.body.classList.toggle('delivery-active', active);
+    document.body.classList.toggle('delivery-playing', playing);
+    if(active) pauseWorldControls(); else resumeWorldControls();
+    if(playing) layoutPlay(); else updateWallProjection(true);
+    updateProximityAudio(true);
+  }
+
+  function enterPlay(){
+    if(playing) return; playing = true; syncMode();
+    if(document.activeElement && document.activeElement !== document.body && document.activeElement.blur){ try{document.activeElement.blur();}catch(e){} }
+  }
+  function exitPlay(){ if(!playing) return; playing = false; syncMode(); }
+
+  if(ent) ent.addEventListener('click', function(){ if(!window.__hangoutDeliveryActive) enterPlay(); });
+  var pFocus = document.getElementById('delivery-p-focus');
+  var pReload = document.getElementById('delivery-p-reload');
+  var pFs = document.getElementById('delivery-p-fs');
+  var pExit = document.getElementById('delivery-p-exit');
+  if(pFocus) pFocus.addEventListener('click', enterPlay);
+  if(pExit) pExit.addEventListener('click', exitPlay);
+  if(pReload) pReload.addEventListener('click', function(){ frame.setAttribute('src', URL); });
+  if(pFs) pFs.addEventListener('click', function(){
+    var docEl=document.documentElement;
+    if(document.fullscreenElement || document.webkitFullscreenElement){ try{(document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch(e){} }
+    else { try{ var req=docEl.requestFullscreen||docEl.webkitRequestFullscreen; if(req) req.call(docEl);}catch(e){} }
+  });
+
+  window.addEventListener('resize', function(){ if(playing) layoutPlay(); else updateWallProjection(true); });
+  window.addEventListener('keydown', function(e){
+    if(e.key !== 'Escape' || !playing) return;
+    e.preventDefault(); e.stopImmediatePropagation(); exitPlay();
+  }, true);
+
+  (function loop(){ try { updateWallProjection(false); updateProximityAudio(false); } catch(e){} requestAnimationFrame(loop); })();
+  setInterval(function(){
+    try {
+      if(!window.__hangoutDeliveryWallVisible || playing || !screenEl || !screenEl.object3D) return;
+      var sceneEl=document.querySelector('a-scene'); var cam=sceneEl&&sceneEl.camera; if(!cam) return;
+      screenEl.object3D.updateWorldMatrix(true,false); var m=screenEl.object3D.matrixWorld;
+      var hw=SCR_W/2,hh=SCR_H/2;
+      var corners=[new THREE.Vector3(-hw,hh,0).applyMatrix4(m),new THREE.Vector3(hw,hh,0).applyMatrix4(m),new THREE.Vector3(hw,-hh,0).applyMatrix4(m),new THREE.Vector3(-hw,-hh,0).applyMatrix4(m)];
+      if(isOccluded({corners:corners,matrix:m},cam)) setWallVisible(false);
+    } catch(e){}
+  }, 500);
+
+  window.__hangoutDelivery = Object.assign(window.__hangoutDelivery||{}, {
+    enterPlay: enterPlay, exitPlay: exitPlay,
+    getState: function(){ return { playing: playing, url: URL, wallVisible: !!window.__hangoutDeliveryWallVisible, audioAudible: !!_audioOn }; }
+  });
+  setWallVisible(false);
+})();
+</script>
+
 
 
 <script>
