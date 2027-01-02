@@ -806,8 +806,8 @@
   </a-entity>
 
   <!-- ============ FREESTYLE KING (collaborative web screen) ============ -->
-  <!-- Second-floor wall (plane x=19.29, z -57.5..-47.06, y 4.06..7.4), facing west (-X) into room. -->
-  <a-entity id="freestyle" position="19.13 3.70 -50.00" rotation="0 270 0">
+  <!-- Second-floor diagonal wall (n=(0.62,-0.78), dw=56.9), facing into room; screen center ≈(13.64, 5.82, -61.57). -->
+  <a-entity id="freestyle" position="13.74 3.70 -61.69" rotation="0 321.52 0">
     <a-box class="freestyle-hit" width="5.2" height="3.1" depth="0.28" position="0 2.12 0"
            material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
     <a-plane class="freestyle-hit" width="5.02" height="2.9" position="0 2.12 0.15"
@@ -821,8 +821,8 @@
   </a-entity>
 
   <!-- ============ DELIVERY SIM (playable web game screen) ============ -->
-  <!-- Second-floor wall (plane x≈-0.5, z -52.74..-47.06, y 4.06..7.4), facing east (+X) into room. -->
-  <a-entity id="delivery" position="-0.34 3.70 -50.00" rotation="0 90 0">
+  <!-- First-floor angled wall (n=(0.69,-0.72), dw=57.5), facing into room; screen center ≈(17.87, 2.12, -62.24). -->
+  <a-entity id="delivery" position="17.98 0 -62.36" rotation="0 316.22 0">
     <a-box class="delivery-hit" width="5.2" height="3.1" depth="0.28" position="0 2.12 0"
            material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
     <a-plane class="delivery-hit" width="5.02" height="2.9" position="0 2.12 0.15"
@@ -1005,7 +1005,7 @@
   <div id="freestyle-proj">
     <iframe id="freestyle-frame"
             src="https://vicdrose.github.io/freestyleking/"
-            allow="autoplay; fullscreen; microphone; camera; clipboard-read; clipboard-write; media-playback-while-not-visible 'none'"
+            allow="autoplay; fullscreen; microphone; camera; clipboard-read; clipboard-write"
             allowfullscreen
             webkitallowfullscreen="true"
             mozallowfullscreen="true"
@@ -4463,24 +4463,38 @@
 
   function updateProximityAudio(force){
     var now = performance.now();
-    if(!force && now - _audioAt < 200) return;
+    if(!force && now - _audioAt < 150) return;
     _audioAt = now;
-    var audible;
-    if(playing){ audible = true; }
-    else {
+    var vol = 1, d = 0;
+    if(!playing){
       var sceneEl = document.querySelector('a-scene'); var cam = sceneEl && sceneEl.camera;
-      if(!cam || !screenEl || !screenEl.object3D){ audible = false; }
+      if(!cam || !screenEl || !screenEl.object3D){ vol = 0; }
       else {
         ensureTemps(); cam.updateMatrixWorld(); cam.getWorldPosition(_pcam);
         screenEl.object3D.updateWorldMatrix(true, false); _pcenter.setFromMatrixPosition(screenEl.object3D.matrixWorld);
-        var d = _pcam.distanceTo(_pcenter);
-        audible = _audioOn ? (d < AUDIO_FAR) : (d <= AUDIO_NEAR);
-        if(audible && !window.__hangoutFreestyleWallVisible) audible = false;
+        d = _pcam.distanceTo(_pcenter);
+        if(d <= AUDIO_NEAR) vol = 1;
+        else if(d >= AUDIO_FAR) vol = 0;
+        else { var t = (AUDIO_FAR - d) / (AUDIO_FAR - AUDIO_NEAR); vol = t * t * (3 - 2 * t); }
+        if(!window.__hangoutFreestyleWallVisible) vol = 0;
       }
     }
-    if(audible === _audioOn && !force) return;
-    _audioOn = audible;
-    if(frame) frame.style.visibility = audible ? 'visible' : 'hidden';
+    if(_fkBridgeReady){
+      // Smooth master-volume attenuation: the site keeps running so Auto Beats
+      // and loops never stop when you walk away, they just fade out of earshot.
+      if(force || Math.abs(vol - _lastVol) >= 0.02){
+        _lastVol = vol;
+        setFkVolume(vol);
+      }
+      if(frame && frame.style.visibility === 'hidden') frame.style.visibility = 'visible';
+      _audioOn = vol > 0.001;
+    } else {
+      // Fallback for the old embedded site (no volume bridge yet)
+      var audible = vol > 0.001;
+      if(audible === _audioOn && !force) return;
+      _audioOn = audible;
+      if(frame) frame.style.visibility = audible ? 'visible' : 'hidden';
+    }
   }
 
   function openPicker(){
@@ -4867,7 +4881,22 @@
   var currentUrl = URL;
   var currentTs = 0;
   var _pv, _pcam, _pcenter, _pnormal, _pray, _occAt = 0, _occVisible = true;
-  var AUDIO_NEAR = 6, AUDIO_FAR = 8, _audioAt = 0, _audioOn = true;
+  var AUDIO_NEAR = 2.5, AUDIO_FAR = 9, _audioAt = 0, _audioOn = true;
+  var _fkBridgeReady = false, _lastVol = -1;
+
+  window.addEventListener('message', function(e){
+    if(e.origin !== 'https://vicdrose.github.io') return;
+    var d = e.data;
+    if(!d || (d.type !== 'hangout-proximity-ready' && d.type !== 'hangout-proximity-ack')) return;
+    if(e.source !== frame.contentWindow) return;
+    _fkBridgeReady = true;
+    updateProximityAudio(true);
+  });
+
+  function setFkVolume(v){
+    if(!frame || !frame.contentWindow || !_fkBridgeReady) return;
+    try { frame.contentWindow.postMessage({ type:'hangout-proximity-volume', volume: v }, 'https://vicdrose.github.io'); } catch(e){}
+  }
 
   function ensureTemps(){
     if(_pray || !window.THREE) return;
@@ -5089,7 +5118,7 @@
 
   window.__hangoutFreestyle = Object.assign(window.__hangoutFreestyle||{}, {
     enterPlay: enterPlay, exitPlay: exitPlay, loadUrl: loadUrl,
-    getState: function(){ return { playing: playing, url: currentUrl, wallVisible: !!window.__hangoutFreestyleWallVisible, audioAudible: !!_audioOn }; }
+    getState: function(){ return { playing: playing, url: currentUrl, wallVisible: !!window.__hangoutFreestyleWallVisible, audioAudible: !!_audioOn, audioVolume: _fkBridgeReady ? _lastVol : (_audioOn ? 1 : 0), bridgeReady: _fkBridgeReady }; }
   });
   setWallVisible(false);
 })();
