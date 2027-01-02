@@ -784,7 +784,7 @@
 
   <!-- ============ FREESTYLE KING (collaborative web screen) ============ -->
   <!-- Second-floor wall (plane x=19.29, z -57.5..-47.06, y 4.06..7.4), facing west (-X) into room. -->
-  <a-entity id="freestyle" position="19.13 3.70 -52.00" rotation="0 270 0">
+  <a-entity id="freestyle" position="19.13 3.70 -50.00" rotation="0 270 0">
     <a-box class="freestyle-hit" width="5.2" height="3.1" depth="0.28" position="0 2.12 0"
            material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
     <a-plane class="freestyle-hit" width="5.02" height="2.9" position="0 2.12 0.15"
@@ -967,7 +967,7 @@
   <div id="freestyle-proj">
     <iframe id="freestyle-frame"
             src="https://vicdrose.github.io/freestyleking/"
-            allow="autoplay; fullscreen; microphone; camera; clipboard-read; clipboard-write"
+            allow="autoplay; fullscreen; microphone; camera; clipboard-read; clipboard-write; media-playback-while-not-visible 'none'"
             allowfullscreen
             webkitallowfullscreen="true"
             mozallowfullscreen="true"
@@ -4398,6 +4398,28 @@
     proj.style.transform = 'translate(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px) scale(' + scale.toFixed(5) + ')';
   }
 
+  function updateProximityAudio(force){
+    var now = performance.now();
+    if(!force && now - _audioAt < 200) return;
+    _audioAt = now;
+    var audible;
+    if(playing){ audible = true; }
+    else {
+      var sceneEl = document.querySelector('a-scene'); var cam = sceneEl && sceneEl.camera;
+      if(!cam || !screenEl || !screenEl.object3D){ audible = false; }
+      else {
+        ensureTemps(); cam.updateMatrixWorld(); cam.getWorldPosition(_pcam);
+        screenEl.object3D.updateWorldMatrix(true, false); _pcenter.setFromMatrixPosition(screenEl.object3D.matrixWorld);
+        var d = _pcam.distanceTo(_pcenter);
+        audible = _audioOn ? (d < AUDIO_FAR) : (d <= AUDIO_NEAR);
+        if(audible && !window.__hangoutFreestyleWallVisible) audible = false;
+      }
+    }
+    if(audible === _audioOn && !force) return;
+    _audioOn = audible;
+    if(frame) frame.style.visibility = audible ? 'visible' : 'hidden';
+  }
+
   function openPicker(){
     if(pickerOpen) return;
     pickerOpen = true;
@@ -4776,6 +4798,7 @@
   var currentUrl = URL;
   var currentTs = 0;
   var _pv, _pcam, _pcenter, _pnormal, _pray, _occAt = 0, _occVisible = true;
+  var AUDIO_NEAR = 6, AUDIO_FAR = 8, _audioAt = 0, _audioOn = true;
 
   function ensureTemps(){
     if(_pray || !window.THREE) return;
@@ -4867,6 +4890,28 @@
     proj.style.transform = 'translate(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px) scale(' + scale.toFixed(5) + ')';
   }
 
+  function updateProximityAudio(force){
+    var now = performance.now();
+    if(!force && now - _audioAt < 200) return;
+    _audioAt = now;
+    var audible;
+    if(playing){ audible = true; }
+    else {
+      var sceneEl = document.querySelector('a-scene'); var cam = sceneEl && sceneEl.camera;
+      if(!cam || !screenEl || !screenEl.object3D){ audible = false; }
+      else {
+        ensureTemps(); cam.updateMatrixWorld(); cam.getWorldPosition(_pcam);
+        screenEl.object3D.updateWorldMatrix(true, false); _pcenter.setFromMatrixPosition(screenEl.object3D.matrixWorld);
+        var d = _pcam.distanceTo(_pcenter);
+        audible = _audioOn ? (d < AUDIO_FAR) : (d <= AUDIO_NEAR);
+        if(audible && !window.__hangoutFreestyleWallVisible) audible = false;
+      }
+    }
+    if(audible === _audioOn && !force) return;
+    _audioOn = audible;
+    if(frame) frame.style.visibility = audible ? 'visible' : 'hidden';
+  }
+
   function pauseWorldControls(){
     if(controlsPaused) return; controlsPaused = true;
     var p=document.getElementById('player'); if(!p||!p.components) return;
@@ -4887,6 +4932,7 @@
     document.body.classList.toggle('freestyle-playing', playing);
     if(active) pauseWorldControls(); else resumeWorldControls();
     if(playing) layoutPlay(); else updateWallProjection(true);
+    updateProximityAudio(true);
   }
 
   function myId(){ return (window.NAF && NAF.clientId) || null; }
@@ -4960,7 +5006,7 @@
     e.preventDefault(); e.stopImmediatePropagation(); exitPlay();
   }, true);
 
-  (function loop(){ try { updateWallProjection(false); } catch(e){} requestAnimationFrame(loop); })();
+  (function loop(){ try { updateWallProjection(false); updateProximityAudio(false); } catch(e){} requestAnimationFrame(loop); })();
   setInterval(function(){
     try {
       if(!window.__hangoutFreestyleWallVisible || playing || !screenEl || !screenEl.object3D) return;
@@ -4974,7 +5020,7 @@
 
   window.__hangoutFreestyle = Object.assign(window.__hangoutFreestyle||{}, {
     enterPlay: enterPlay, exitPlay: exitPlay, loadUrl: loadUrl,
-    getState: function(){ return { playing: playing, url: currentUrl, wallVisible: !!window.__hangoutFreestyleWallVisible }; }
+    getState: function(){ return { playing: playing, url: currentUrl, wallVisible: !!window.__hangoutFreestyleWallVisible, audioAudible: !!_audioOn }; }
   });
   setWallVisible(false);
 })();
