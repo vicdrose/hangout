@@ -585,24 +585,6 @@
     }
 
     /* ---------- freestyle collaborative screen ---------- */
-    #freestyle-hud-btn {
-      position: fixed;
-      top: 142px;
-      left: 14px;
-      z-index: 310;
-      padding: 10px 14px;
-      border: 1px solid rgba(255, 159, 229, 0.5);
-      border-radius: 10px;
-      background: rgba(28, 14, 30, 0.82);
-      color: #ff9fe5;
-      font: 700 13px/1 Arial, sans-serif;
-      cursor: pointer;
-      touch-action: manipulation;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
-    }
-    #freestyle-hud-btn:hover { background: rgba(46, 20, 48, 0.92); }
     #freestyle-3d { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; }
     #freestyle-proj {
       position: absolute; top: 0; left: 0; width: 1280px; height: 720px; transform-origin: 0 0;
@@ -616,7 +598,7 @@
     body.freestyle-active .joy { display: none !important; }
     body.freestyle-active #cinema-ui, body.freestyle-active #cinema-ui-2 { display: none !important; }
     body.freestyle-active #coord-debug { display: none !important; }
-    body.freestyle-playing .hud, body.freestyle-playing #media-controls, body.freestyle-playing #arcade-hud-btn, body.freestyle-playing #freestyle-hud-btn { display: none !important; }
+    body.freestyle-playing .hud, body.freestyle-playing #media-controls, body.freestyle-playing #arcade-hud-btn { display: none !important; }
     #freestyle-play-overlay { position: fixed; top: 0; left: 0; right: 0; z-index: 620; display: none; pointer-events: none; padding-top: env(safe-area-inset-top, 0px); }
     body.freestyle-playing #freestyle-play-overlay { display: block; }
     #freestyle-play-bar { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; background: rgba(24, 12, 28, 0.95); border-bottom: 1px solid rgba(255,159,229,0.3); color: #f0e9ff; font-family: Arial, sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.45); }
@@ -801,8 +783,8 @@
   </a-entity>
 
   <!-- ============ FREESTYLE KING (collaborative web screen) ============ -->
-  <!-- Placed in open campsite area for easy repositioning; screen center y≈2.12. -->
-  <a-entity id="freestyle" position="20 0 -84" rotation="0 200 0">
+  <!-- Second-floor wall (plane x=19.29, z -57.5..-47.06, y 4.06..7.4), facing west (-X) into room. -->
+  <a-entity id="freestyle" position="19.13 3.70 -52.00" rotation="0 270 0">
     <a-box class="freestyle-hit" width="5.2" height="3.1" depth="0.28" position="0 2.12 0"
            material="color:#0d0a14; metalness:0.5; roughness:0.45"></a-box>
     <a-plane class="freestyle-hit" width="5.02" height="2.9" position="0 2.12 0.15"
@@ -967,7 +949,6 @@
   <video id="camera-preview" autoplay muted playsinline></video>
 </div>
 
-<button id="freestyle-hud-btn" type="button" title="Open Freestyle King">🎤 Freestyle</button>
 
 <!-- In-world cinemas: the YouTube iframes are projected onto the 3D screens -->
 <div id="cinema-3d" aria-hidden="true">
@@ -4784,7 +4765,7 @@
   var proj = document.getElementById('freestyle-proj');
   var screenEl = document.getElementById('freestyle-screen');
   var ent = document.getElementById('freestyle');
-  var hudBtn = document.getElementById('freestyle-hud-btn');
+
   var playTitle = document.getElementById('freestyle-play-title');
   var playBar = document.getElementById('freestyle-play-bar');
   if(!frame || !proj || !screenEl) return;
@@ -4958,7 +4939,7 @@
     if(!playing) return; playing = false; syncMode();
   }
 
-  if(hudBtn) hudBtn.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); enterPlay(); });
+
   if(ent) ent.addEventListener('click', function(){ if(!window.__hangoutFreestyleActive) enterPlay(); });
   var pFocus = document.getElementById('freestyle-p-focus');
   var pReload = document.getElementById('freestyle-p-reload');
